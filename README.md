@@ -168,8 +168,8 @@ If you run into any trouble or need support getting to grips with Mite,
 reach out on [Slack](https://sky.slack.com/messages/mite) if you work at Sky,
  or contact one of the maintainers if you're an external contributer:
 
-| [<img src="https://avatars.githubusercontent.com/jb098" width=100 height=100 alt="Jordan Brennan" /><br />Jordan Brennan](https://github.com/jb098) <br /><sub>💻</sub>  |  [<img src="https://avatars.githubusercontent.com/DavAnnunz" width=100 height=100 alt="Davide Annunziata" /> <br />Davide Annunziata](https://github.com/DavAnnunz)<br /><sub>💻</sub> 
-| :---: | :---: |
+| [<img src="https://avatars.githubusercontent.com/jb098" width=100 height=100 alt="Jordan Brennan" /><br />Jordan Brennan](https://github.com/jb098) <br /><sub>💻</sub> | [<img src="https://avatars.githubusercontent.com/DavAnnunz" width=100 height=100 alt="Davide Annunziata" /> <br />Davide Annunziata](https://github.com/DavAnnunz)<br /><sub>💻</sub> | [<img src="https://avatars.githubusercontent.com/Gopikarthicksky" width=100 height=100 alt="Gopi Karthick" /> <br />Gopi Karthick](https://github.com/Gopikarthicksky)<br /><sub>💻</sub> | [<img src="https://avatars.githubusercontent.com/MathinabegamAarif" width=100 height=100 alt="Mathina Begam Aarif" /> <br />Mathina Begam Aarif](https://github.com/MathinabegamAarif)<br /><sub>💻</sub> |
+| :---: | :---: | :---: | :---: |
 
 **Special thanks to the following contributors:**
 
