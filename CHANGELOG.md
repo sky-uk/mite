@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.1.1 (unreleased)
+## 3.1.1
 
 ### Changed
 - `mite/controller.py`, `mite/stats.py`, `mite/web/influxdb.py`,
