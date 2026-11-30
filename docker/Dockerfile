@@ -13,7 +13,6 @@ RUN apk update \
 COPY . /mite
 WORKDIR /mite
 
-RUN pip wheel --no-cache-dir --wheel-dir /wheels ./acurl
 RUN pip wheel --no-cache-dir --wheel-dir /wheels .[all]
 
 FROM python:3.12.14-alpine3.24
@@ -26,7 +25,7 @@ RUN apk update \
     && apk add --no-cache libressl ca-certificates libzmq libffi libbz2 xz libjpeg libcurl py3-cryptography
 
 COPY --from=build /wheels /wheels
-RUN pip install --no-cache-dir --no-index --find-links=/wheels acurl mite[all] \
+RUN pip install --no-cache-dir --no-index --find-links=/wheels mite[all] \
     && rm -rf /wheels
 
 RUN addgroup -S mite && adduser -S mite -G mite

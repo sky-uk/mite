@@ -1,9 +1,5 @@
-acurl/build
-acurl/*.egg-info
-acurl/.eggs
 coverage_html_report
 collector_data
-wheelhouse-acurl
 .venv
 __pycache__
 *.pyc
