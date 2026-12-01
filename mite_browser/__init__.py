@@ -355,10 +355,10 @@ class Form:
                 self.fields[f.name] = f
 
     def _serialize(self):
-        """Serializing should get files and data ready for submission. However acurl backend not currently
-        supporting files so just data will be submitted.
+        """Serializing should get files and data ready for submission. httpperf doesn't
+        support file uploads yet, so only data is submitted.
 
-        TODO: Add file support back in when we have acurl sorted"""
+        TODO: Add file support once httpperf supports it"""
         return {
             "data": urlencode(
                 {name: f.value for name, f in self.fields.items() if not f.disabled}

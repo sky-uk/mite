@@ -1,5 +1,73 @@
 # Changelog
 
+## 3.1.1
+
+### Changed
+- `mite/controller.py`, `mite/stats.py`, `mite/web/influxdb.py`,
+  `mite/web/prometheus.py` and `mite/zmq.py` drop f-string formatting and
+  other expensive calls from their hot paths (#351).
+- The Dockerfile has a build stage (compiles wheels for `mite[all]`) and a
+  runtime stage (installs those wheels with `--no-index`, without the build
+  toolchain). The container runs as a non-root `mite` user (#361).
+- `Dockerfile`, `docker_compose.yml`, `docker_compose_monitoring.yml` and
+  `prometheus/Dockerfile` moved into `docker/`. `grafana/Dockerfile` and
+  `prometheus/Dockerfile` are renamed `docker/grafana.Dockerfile` and
+  `docker/prometheus.Dockerfile`. `docs/prometheus.rst`, `local/Makefile` and
+  `local/run_mite.sh` point at the new paths. `.dockerignore` updated for the
+  new layout (#361).
+
+### Removed
+- The committed `grafana_dashboard_template.json` (#361).
+
+## 3.1.0
+
+### Added
+- **Benchmark interface V2**: benchmark results are now split and reported per
+  journey name, with a reworked summary table and pass/fail indicators (#343).
+- `mite_browser.Browser.put`, `.delete` and `.head` (#360).
+- `mite_http.checks.check_status_code` and `UnexpectedResponseCodeError`; the
+  check now raises `MiteError` instead of using `assert` (#360).
+
+### Changed
+- `mite har` now keeps every request to the hosts given with `--host`
+  (repeatable, globs allowed), instead of only requests whose URL matched a
+  page title; without `--host` it lists the recording's hosts and writes
+  nothing. Static assets and CORS preflights are dropped unless
+  `--include-static` is given (#360).
+- `mite har` replaces tokens, `Authorization` headers, passwords and email
+  addresses with config lookups (`MITE_CONF_`), and generates a `scenario()`
+  sized from a `TARGET_TPS` setting. See `docs/har.md` (#360).
+- Generated journeys import checks from `mite_http.checks` (the previous
+  `.utils` import was missing), support `PUT`, `DELETE` and `HEAD`, replay
+  recorded bodies byte-for-byte, escape URLs and headers, and drop
+  `Content-Length` and HTTP/2 pseudo-headers (#360).
+- `mite har` paces requests with `ensure_fixed_separation` instead of `sleep`;
+  each recorded gap now applies after its own request instead of one request
+  late, and keeps millisecond precision including response time (#360).
+- `mite har` collapses `301`, `303`, `307` and `308` redirects like `302`,
+  since the HTTP client follows them (#360).
+- Bumped `werkzeug` from 3.1.3 to 3.1.9 (#333).
+
+### Fixed
+- A recorded `304` now expects exactly `200` or `304` (#360).
+- `mite har --sleep-time=0` now uses the recorded gaps; the value used to stay
+  a string and never matched `0` (#360).
+- `mite har` no longer drops the request that follows a collapsed redirect
+  (#360).
+- CI Jenkins agent updated (#350).
+
+## 3.0.2
+
+### Fixed
+- Rolled out `httpperf` rc10 and fixed bugs running `mite` on Mac (#348).
+- Release job upgraded to Python 3.14 (#349).
+
+## 3.0.1
+
+### Fixed
+- Removed the upper version bound that was left over from the old `acurl`
+  dependency (#347).
+
 ## 3.0.0
 
 ### Breaking changes
