@@ -198,8 +198,29 @@ The following processors are provided by mite:
 - ``mite_selenium`` – statistics about miteʼs selenium-integrated
   browser testing
 
-Benchmark requests
-------------------
+Exact and estimated percentiles
+-------------------------------
+
+``mite scenario test`` and ``mite journey test`` compute two sets of
+response time statistics:
+
+- The console output every 2 seconds, the ``--report`` benchmark report and
+  the ``--*-threshold`` checks are **exact**: they're computed from every
+  response time, which is kept in memory for the whole run.
+- The stats outputs (``--stats-output``, and ``mite exporter`` in
+  distributed runs) report percentiles **estimated** from histogram bins:
+  Prometheus by design, and InfluxDB's ``p50`` to ``p99`` fields by
+  interpolating within the bin that contains each percentile. Counts, sums
+  and averages are exact.
+
+So a percentile in Grafana can differ from the benchmark report by up to the
+width of the bin it falls in. To narrow the gap, give the histograms more
+bins around the response times you care about, e.g.
+``MITE_HTTP_HISTOGRAM_BUCKETS=0.01,0.02,0.05,0.1,0.15,0.2,0.3,0.5,1,2,5``
+for ``mite_http``.
+
+Exact percentiles use linear interpolation between the two nearest
+samples, so they always lie within the observed range.
 
 The benchmark (``mite.logoutput:RequestStatsOutput``) counts as requests the
 message types that plugins register, whose messages carry a ``total_time``,

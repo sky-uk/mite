@@ -5,13 +5,56 @@ import unittest.mock as mock
 
 import pytest
 
-from mite.logoutput import RequestStatsOutput, load_benchmark_request_types
+from mite.logoutput import RequestStatsOutput, _percentile, load_benchmark_request_types
 
 OPTS = {"--benchmark-percentiles": "50:0,99:0", "--hide-constant-logs": True}
 
 
 def _http(total_time):
     return {"type": "http_metrics", "total_time": total_time}
+
+
+class TestPercentiles:
+    def test_report_and_console_use_the_same_method_within_the_observed_range(self):
+        # statistics.quantiles' default "exclusive" method put p99 of these at
+        # 0.495, above the slowest response
+        values = [0.1, 0.2, 0.3, 0.4]
+        output = RequestStatsOutput(OPTS)
+        with mock.patch("mite.logoutput.time.time", return_value=0):
+            for v in values:
+                output.process_message(_http(v))
+        output.finalise()
+        report = {p: result for p, _, result in output.percentiles_list_resp_time_store}
+        assert report[99] == pytest.approx(0.397)
+        assert report[99] <= max(values)
+        output._global.recent_resp_times = sorted(values)
+        assert output._pct(99) == "0.397000"
+
+    def test_exact_sample_is_formatted(self):
+        output = RequestStatsOutput(OPTS)
+        output._global.recent_resp_times = [0.1, 0.2, 0.3]
+        assert output._pct(50) == "0.200000"
+
+    @pytest.mark.parametrize("p, expected", [(0, 1), (50, 2.5), (100, 4)])
+    def test_percentile(self, p, expected):
+        assert _percentile([1, 2, 3, 4], p) == expected
+
+    def test_no_samples(self):
+        assert _percentile([], 50) is None
+        assert RequestStatsOutput(OPTS).percentiles_list_resp_time_store == []
+
+
+def test_test_mode_stops_before_running_without_request_stats_output():
+    from mite.cli import test as cli_test
+
+    with mock.patch.object(cli_test, "_create_scenario_manager"), mock.patch.object(
+        cli_test, "Controller"
+    ), mock.patch.object(cli_test, "_setup_msg_processors", return_value=[]), mock.patch.object(
+        cli_test, "_create_runner"
+    ) as create_runner:
+        with pytest.raises(SystemExit, match="must include mite.logoutput:RequestStatsOutput"):
+            cli_test.test_scenarios("t", {}, [], mock.Mock())
+    create_runner.assert_not_called()
 
 
 class _EntryPoint:

@@ -164,6 +164,23 @@ def load_benchmark_percentiles(value):
     return run_spec, transaction_specs
 
 
+def _percentile(sorted_values, percentile):
+    """The percentile of already-sorted values, interpolating linearly between
+    the two nearest samples, so the result is always within the observed
+    range. None without samples."""
+    if not sorted_values:
+        return None
+    assert 0 <= percentile <= 100
+    index = (percentile / 100) * (len(sorted_values) - 1)
+    fraction, index = math.modf(index)
+    index = int(index)
+    if fraction == 0:
+        return sorted_values[index]
+    a = sorted_values[index]
+    b = sorted_values[index + 1]
+    return a + (b - a) * fraction
+
+
 class _StatsBucket:
     """Response time and throughput samples for a run, or one transaction of a run."""
 
@@ -204,8 +221,8 @@ class _StatsBucket:
         """Return [(percentile, threshold, value_or_None), ...]."""
         if len(self.resp_times) < 2:
             return [(p, t, None) for p, t in pct_thresholds]
-        quantiles = statistics.quantiles(self.resp_times, n=100)
-        return [(p, t, quantiles[p - 1]) for p, t in pct_thresholds]
+        resp_times = sorted(self.resp_times)
+        return [(p, t, _percentile(resp_times, p)) for p, t in pct_thresholds]
 
     @property
     def resp_time_mean(self):
@@ -296,27 +313,12 @@ class GenericStatsOutput:
         }
 
     def _pct(self, percentile):
-        """Percentile calculation with linear interpolation.
-
-        If the samples have an exact split at `percentile`, return that single
-        value; otherwise interpolate the nearest two values.
+        """Formatted percentile of the current period's response times.
 
         Requires that the recent response times are sorted.
-
         """
-        samples = self._global.recent_resp_times
-        if not samples:
-            return "None"
-        assert 0 <= percentile <= 100
-        index = (percentile / 100) * (len(samples) - 1)
-        fractional_index, index = math.modf(index)
-        index = int(index)
-        if fractional_index == 0:
-            return f"{samples[index]:.6f}"
-        a = samples[index]
-        b = samples[index + 1]
-        interpolated_amount = (b - a) * fractional_index
-        return f"{a + interpolated_amount:.6f}"
+        value = _percentile(self._global.recent_resp_times, percentile)
+        return "None" if value is None else f"{value:.6f}"
 
     @property
     def error_total(self):

@@ -58,6 +58,9 @@ from the duration of the transactions or journeys around them.  What
 counts as a request is registered by plugins: ``mite_http`` registers HTTP
 requests, and ``mite_selenium`` page loads and network resources.
 
+Percentiles are interpolated linearly between the two nearest response
+times, so they never exceed the slowest response.
+
 Percentiles and error thresholds
 --------------------------------
 
@@ -150,10 +153,10 @@ order.  Without a per-transaction config there is only the ``*`` row.
    +---------------+----------+-----+----------+------------+------------+--------+
    | Transaction   |   Avg    | ... | 50 %tile |  90 %tile  |  99 %tile  | Errors |
    +---------------+----------+-----+----------+------------+------------+--------+
-   | *             | 169.57ms | ... | 120.00ms | 560.00ms ✗ |  776.00ms  |  2 ✗   |
+   | *             | 169.57ms | ... | 120.00ms | 440.00ms ✗ |  678.00ms  |  2 ✗   |
    |               |          |     |          |   <400ms   |            |   ≤0   |
    +---------------+----------+-----+----------+------------+------------+--------+
-   | Fetch profile | 600.00ms | ... |    -     |     -      | 796.00ms ✗ |  1 ✓   |
+   | Fetch profile | 600.00ms | ... |    -     |     -      | 698.00ms ✗ |  1 ✓   |
    |               |          |     |          |            |   <650ms   |   ≤3   |
    +---------------+----------+-----+----------+------------+------------+--------+
    ✓ pass  ✗ fail  Limits: <ms for percentiles, ≤count for errors (≤0 = no errors allowed)

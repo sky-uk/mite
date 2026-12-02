@@ -155,6 +155,13 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
     receiver.add_listener(debug_message_output.process_message)
     extra_processors = _setup_msg_processors(receiver, opts)
     request_stats_output = _get_request_stats_output(receiver)
+    if request_stats_output is None:
+        # The error threshold always applies, so without it the test would
+        # run to the end and then fail
+        sys.exit(
+            "mite: --message-processors must include mite.logoutput:RequestStatsOutput, "
+            "which the error and response time thresholds and --report use"
+        )
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     if opts["--debugging"]:
