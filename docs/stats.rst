@@ -14,6 +14,7 @@ Mite stats are registered as `entry points`_ in python.  Therefore, any
 modules that you install that extend miteʼs stats will automatically be
 picked up when the stats process starts.  It logs a message for each
 moduleʼs stats that it finds, so you will know exactly what is loaded.
+See :doc:`plugins/writing` for every way a plugin can extend mite.
 
 .. _entry points: https://amir.rachum.com/blog/2017/07/28/python-entry-points/
 

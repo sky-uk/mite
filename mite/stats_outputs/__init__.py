@@ -153,7 +153,11 @@ def load_stats_outputs(urls, opts):
     try:
         for url in parsed:
             logger.info(f"Sending stats to {url}")
-            outputs.append(factories[url.scheme].load()(url, opts))
+            try:
+                factory = factories[url.scheme].load()
+            except ImportError as e:
+                raise url.error(f"not available on this host: {e}") from e
+            outputs.append(factory(url, opts))
     except Exception:
         close_senders(outputs)
         raise

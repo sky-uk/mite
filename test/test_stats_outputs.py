@@ -115,6 +115,17 @@ class TestLoadStatsOutputs:
                 load_stats_outputs(["fake://a", "fake://b"], {})
         created.close.assert_called_once()
 
+    def test_output_whose_plugin_cannot_be_imported(self):
+        class Missing:
+            name = "statsd"
+
+            def load(self):
+                raise ModuleNotFoundError("No module named 'statsd'")
+
+        with mock.patch("importlib.metadata.entry_points", return_value=[Missing()]):
+            with pytest.raises(StatsOutputError, match="statsd://h: not available on this host: No module named 'statsd'"):
+                load_stats_outputs(["statsd://h"], {})
+
     def test_first_party_outputs_are_registered(self):
         import importlib.metadata
 

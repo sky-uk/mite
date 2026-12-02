@@ -56,7 +56,8 @@ Option                                                  Fails the run when
 Response times are taken from the ``total_time`` of each request, not
 from the duration of the transactions or journeys around them.  What
 counts as a request is registered by plugins: ``mite_http`` registers HTTP
-requests, and ``mite_selenium`` page loads and network resources.
+requests, and ``mite_selenium`` page loads and network resources (see
+:doc:`plugins/writing`).
 
 Percentiles are interpolated linearly between the two nearest response
 times, so they never exceed the slowest response.

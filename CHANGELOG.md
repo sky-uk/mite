@@ -68,6 +68,125 @@ No other changes needed.
 - `InfluxHistogram`'s `bin_counts` factory now captures the bin count
   instead of closing over `self.bins`, matching `mite.stats.Histogram`.
 
+#### feature/stats-pipeline-4.0
+
+<!-- merged: feature/stats-pipeline-4.0 -->
+
+One stats pipeline for every run mode, with any number of stats outputs,
+and a core that no longer imports or names any plugin.
+
+##### Replaces earlier entries
+
+- feature/packaging-4.0.0: "`otel` extra now also includes `mite[http]`".
+  It no longer does; see `mite_http.otel` below.
+- stats-isolation-fix: the per-`Stats()` deep copy. Stat definitions are
+  now immutable and each aggregator keeps its own values (below).
+- stats-influx-close-flush: `InfluxDBProcessor` and `InfluxHistogram` are
+  removed. `Aggregator.close()` sends the final partial dump to every
+  output instead.
+
+##### Breaking changes
+
+- **Stats outputs are URLs.** `--stats-output=URL`, repeated once per output,
+  replaces `--influxdb=N`, `--include-buckets` and `--web-address`, on
+  `mite scenario test`, `mite journey test` and the new `mite exporter`:
+  - `prometheus://[HOST][:PORT]` (default `127.0.0.1:9301`)
+  - `influxdb1://HOST[:PORT]/DATABASE[/RETENTION_POLICY]`
+  - `influxdb2://HOST[:PORT]/ORG/BUCKET`
+  - `influxdb3://HOST[:PORT]/DATABASE`
+  - query parameters `tls=true`, `buckets=true`, `token_env` (v2, v3),
+    `username_env` / `password_env` (v1)
+
+  Credentials are read from environment variables named by the `*_env`
+  parameters (defaults `INFLUXDB_TOKEN`, `INFLUXDB_USERNAME`,
+  `INFLUXDB_PASSWORD`). A URL containing credentials is rejected, with them
+  masked in the error. `INFLUXDB_HOST`, `_VERSION`, `_DATABASE`, `_BUCKET`,
+  `_ORG`, `_RETENTION_POLICY`, `_INCLUDE_BUCKETS` and their `_2`, `_3`, ...
+  forms are no longer read.
+- **`mite exporter`** replaces `mite prometheus_exporter` and
+  `mite influxdb_exporter`.
+- **`mite influxdb init URL...`** takes the same URLs as `--stats-output`.
+- **Stat definitions are immutable.** `Counter`, `Accumulator`, `Gauge` and
+  `Histogram` keep their constructor arguments, so plugins that build stats
+  with them need no changes. The running values move to `StatAggregation`
+  objects (`CounterAggregation`, ...) that each aggregator creates, so
+  `process()`, `dump()`, `metrics`, `bin_counts`, `sums` and `total_counts`
+  are no longer on the definitions. `Histogram.bins` is a sorted tuple.
+- **`mite.stats.Stats` is now `Aggregator`**, taking a list of senders
+  (anything with `send(dump)` and `close()`): `Aggregator([sender])`.
+- **`mite.logoutput.HttpStatsOutput` is now `RequestStatsOutput`** (the
+  default `--message-processors` is updated; its log lines read
+  `Request Stats`). It counts the request message types plugins register.
+- **Core mite no longer imports or names any plugin, including `mite_http`.**
+  `test/test_core_isolation.py` checks this. As a result:
+  - `mite_http_traced` moves from `mite.otel` to `mite_http.otel`, and the
+    `otel` extra no longer installs `mite[http]` (install
+    `mite[http,otel]`).
+  - `mite har` is provided by `mite_browser` (`mite_browser.har_to_mite`),
+    and needs the `browser` extra; `jinja2` moves to that extra (flask
+    still installs it).
+  - `FinagleStatsOutput` moves to `mite_finagle.logoutput`.
+  - `mite.stats.DEFAULT_EXCLUDED_PROCESSORS` is replaced by the
+    `mite_stats_opt_in` entry point group.
+- Removed `mite.influxdb_processor`, `mite.web` (now `mite.stats_outputs`),
+  and the `packaging` dependency.
+
+##### Added
+
+- Entry point groups for plugins, none of which need changes to core:
+  `mite_stats_outputs` (stats outputs by URL scheme),
+  `mite_benchmark_requests` (message types the benchmark counts as
+  requests; `mite_http` and `mite_selenium` register theirs),
+  `mite_stats_opt_in` (stats loaded only when named in
+  `--stats-include-processors`; `mite_http_extended` moves there) and
+  `mite_commands` (new `mite` commands, listed by `mite --help`).
+- Custom stat types: subclass `Stat` and `StatAggregation`.
+- `mite.otel.traced_journey`, for plugins' traced journey decorators.
+  `mite.otel` also exports `trace_journey` and `trace_transaction`, as the
+  docs already showed.
+- Several `prometheus://` outputs in one process, on different ports.
+- `docs/plugins/writing.md`, a guide for plugin authors.
+
+##### Changed
+
+- `mite ... test` runs one aggregator for all its stats outputs, instead of
+  one per InfluxDB instance.
+- Prometheus prints counters as integers throughout (a label combination
+  first seen after the first dump used to print as `1.0`).
+- A bad `--stats-output`, or one whose plugin can't be imported, is a
+  one-line `mite: ...` error rather than a traceback.
+
+##### Fixed
+
+- Stats gathered since the last dump were lost when `mite stats` or
+  `mite exporter` stopped. They now exit cleanly on SIGINT and SIGTERM
+  (which Kubernetes sends), sending their final dump; before, they hung on
+  SIGINT and lost it on SIGTERM.
+- The benchmark's percentiles (`--report`, `--benchmark-percentiles`) could
+  exceed the slowest response (`statistics.quantiles`' exclusive method);
+  they now interpolate between the nearest responses, as the console does.
+- `mite ... test` without `RequestStatsOutput` in `--message-processors`
+  ran to the end and then crashed; it now stops before starting, with a
+  clear message.
+- `mite influxdb init` includes custom stat types, and a stat with an
+  unknown dump type is skipped with an error instead of crashing the output.
+
+##### Migration
+
+| Before | After |
+|---|---|
+| `mite prometheus_exporter --web-address=0.0.0.0:9301` | `mite exporter --stats-output=prometheus://0.0.0.0:9301` |
+| `mite influxdb_exporter` with `INFLUXDB_*` | `mite exporter --stats-output=influxdb3://HOST:PORT/DATABASE` (or `influxdb1://`, `influxdb2://`) |
+| `--influxdb=2` with `INFLUXDB_*` and `INFLUXDB_*_2` | one `--stats-output` per server, e.g. `...?token_env=INFLUXDB_TOKEN_2` for the second |
+| `--include-buckets` | `?buckets=true` on the InfluxDB URL |
+| `mite influxdb init --influxdb=2` | `mite influxdb init URL URL` |
+| `Stats(sender=s.send)` | `Aggregator([s])` |
+| `stat.process(msg)` / `stat.dump()` | `a = stat.aggregation_class(stat)`, then `a.process(msg)` / `a.dump()` |
+| `from mite.otel import mite_http_traced` | `from mite_http.otel import mite_http_traced` |
+| `--message-processors=...mite.logoutput:HttpStatsOutput...` | `--message-processors=...mite.logoutput:RequestStatsOutput...` |
+| `--message-processors=mite.logoutput:FinagleStatsOutput` | `--message-processors=mite_finagle.logoutput:FinagleStatsOutput` |
+| a plugin name in `DEFAULT_EXCLUDED_PROCESSORS` | register it under `[project.entry-points.mite_stats_opt_in]` |
+
 ## 3.0.0
 
 ### Breaking changes

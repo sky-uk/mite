@@ -164,6 +164,8 @@ the commands installed plugins add. For example, ``mite_browser`` adds
    [project.entry-points.mite_commands]
    har = "mite_browser.har_to_mite:main"
 
+See :doc:`plugins/writing` for how to write one.
+
 Exporter
 --------
 
@@ -196,7 +198,7 @@ Further outputs can be added by plugins through the ``mite_stats_outputs``
 entry point group, named after the URL scheme they handle. Each entry point
 is a factory, called with the parsed URL (``mite.stats_outputs.OutputURL``)
 and the command line options, that returns an object with ``send(dump)`` and
-``close()`` methods.
+``close()`` methods. See :doc:`plugins/writing`.
 
 .. _prometheus: https://prometheus.io/
 
