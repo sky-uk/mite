@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from numbers import Number
 from typing import Any, Callable, ClassVar, Optional, Protocol, Sequence, Tuple, Type
 
+from . import message_types
+
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +226,7 @@ def controller_report_extractor(dict_key):
 _MITE_STATS = [
     Counter(
         name="mite_journey_error_total",
-        matcher=matcher_by_type("error", "exception"),
+        matcher=matcher_by_type(*message_types.ERRORS),
         extractor=extractor(
             "test journey transaction location ex_type message".split()
         ),
@@ -252,9 +254,10 @@ _MITE_STATS = [
 ]
 
 
+STATS_ENTRY_POINT_GROUP = "mite_stats"
 # Processors that are only loaded when named in the include list, because they
 # add series that most tests don't need
-DEFAULT_EXCLUDED_PROCESSORS = frozenset({"mite_http_extended"})
+OPT_IN_STATS_ENTRY_POINT_GROUP = "mite_stats_opt_in"
 
 
 def load_stats_entry_points(include=None, exclude=None):
@@ -263,14 +266,15 @@ def load_stats_entry_points(include=None, exclude=None):
     mite.cli.influxdb.influxdb_init so the two don't drift in how they
     handle a failing source.
 
-    Processors in DEFAULT_EXCLUDED_PROCESSORS are skipped unless named in
-    include."""
+    Processors registered in the mite_stats_opt_in group are only loaded when
+    named in include."""
+    entry_points = list(importlib.metadata.entry_points(group=STATS_ENTRY_POINT_GROUP))
+    if include is not None:
+        entry_points += importlib.metadata.entry_points(group=OPT_IN_STATS_ENTRY_POINT_GROUP)
     all_stats = []
-    for entry_point in importlib.metadata.entry_points(group="mite_stats"):
+    for entry_point in entry_points:
         name = entry_point.name
         if include is not None and name not in include:
-            continue
-        if include is None and name in DEFAULT_EXCLUDED_PROCESSORS:
             continue
         if exclude is not None and name in exclude:
             continue
@@ -332,8 +336,8 @@ class Aggregator:
 
     Args:
         senders: The :class:`Sender` objects each dump is sent to.
-        include: Names of the ``mite_stats`` entry points to load. Loads all
-            except DEFAULT_EXCLUDED_PROCESSORS when omitted.
+        include: Names of the ``mite_stats`` and ``mite_stats_opt_in`` entry
+            points to load. Loads every ``mite_stats`` one when omitted.
         exclude: Names of the ``mite_stats`` entry points to skip.
     """
 

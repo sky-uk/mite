@@ -1,8 +1,18 @@
+"""OpenTelemetry tracing for mite_http journeys (``pip install mite[http,otel]``).
+
+Use ``@mite_http_traced`` instead of ``@mite_http`` to put each journey in a
+span, with its transactions and HTTP requests as child spans.
+"""
+
+import threading
 from urllib.parse import urlparse
 
-from .config import is_tracing_enabled
-from .context import inject_headers
-from .tracing import get_tracer, handle_span_error
+from mite.otel.config import is_tracing_enabled
+from mite.otel.context import inject_headers
+from mite.otel.instrumentation import is_in_traced_journey, traced_journey
+from mite.otel.tracing import get_tracer, handle_span_error
+
+from . import AcurlSessionWrapper, SessionPool
 
 # Track if patching has been applied
 _patched = False
@@ -99,9 +109,6 @@ def _prepare_headers(kwargs):
 
 async def _traced_call(method, url, call, kwargs):
     """Run call(**kwargs), inside an HTTP client span if in a traced journey"""
-    # Import here to avoid circular dependency
-    from .instrumentation import is_in_traced_journey
-
     # Only create spans if we're inside a traced journey
     if not is_in_traced_journey():
         return await call(**kwargs)
@@ -165,8 +172,6 @@ def patch_acurl_session():
         return
 
     try:
-        from mite_http import AcurlSessionWrapper
-
         # Patch the HTTP methods to create spans
         http_methods = ["get", "post", "put", "patch", "delete", "head", "options"]
 
@@ -182,3 +187,29 @@ def patch_acurl_session():
 
     except (ImportError, AttributeError):
         pass  # Silently skip if patching fails
+
+
+_patching_lock = threading.Lock()
+
+
+def mite_http_traced(func):
+    """
+    Decorator for mite HTTP journeys with OpenTelemetry tracing.
+
+    Combines @mite_http functionality with automatic journey span creation.
+    Falls back to plain @mite_http behavior when tracing is disabled.
+
+    Usage:
+        from mite_http.otel import mite_http_traced
+
+        @mite_http_traced
+        async def my_journey(ctx):
+            async with ctx.transaction("My Transaction"):
+                await ctx.http.get("https://example.com")
+    """
+    if not is_tracing_enabled():
+        return SessionPool.decorator(func)
+
+    with _patching_lock:
+        patch_acurl_session()
+    return traced_journey(SessionPool.decorator(func), "http")

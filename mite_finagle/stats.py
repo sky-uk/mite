@@ -2,15 +2,17 @@ import os
 
 from mite.stats import Counter, Histogram, extractor, matcher_by_type
 
+from .message_types import FINAGLE_METRICS
+
 STATS = (
     Counter(
         name="mite_finagle_response_total",
-        matcher=matcher_by_type("finagle_metrics"),
+        matcher=matcher_by_type(FINAGLE_METRICS),
         extractor=extractor(("test", "journey", "transaction", "function", "had_error")),
     ),
     Histogram(
         name="mite_finagle_response_time_seconds",
-        matcher=matcher_by_type("finagle_metrics"),
+        matcher=matcher_by_type(FINAGLE_METRICS),
         extractor=extractor(["transaction"], "total_time"),
         bins=[
             float(x)

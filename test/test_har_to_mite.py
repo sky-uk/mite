@@ -8,7 +8,7 @@ import pytest
 
 from mite.context import Context
 from mite.exceptions import MiteError
-from mite.har_to_mite import (
+from mite_browser.har_to_mite import (
     HarConversionError,
     Secrets,
     _extract_and_sort_requests,
@@ -233,37 +233,37 @@ def test_host_errors_report_hosts_and_write_nothing(tmp_path, hosts, message):
 
 
 def test_cli_reports_hosts_and_exits_1(tmp_path, capsys):
-    from docopt import docopt
-
-    import mite.__main__ as main
+    from mite_browser.har_to_mite import main
 
     har = _sample_har(tmp_path)
     out = tmp_path / "journey.py"
-    opts = docopt(main.__doc__, ["har", str(har), str(out)])
-    with pytest.raises(SystemExit) as excinfo:
-        main.har_converter(opts)
-    assert excinfo.value.code == 1
+    assert main(["har", str(har), str(out)]) == 1
     assert "nothing written" in capsys.readouterr().err
     assert not out.exists()
 
 
 def test_cli_passes_hosts_and_flags(tmp_path, capsys):
-    from docopt import docopt
-
-    import mite.__main__ as main
+    from mite_browser.har_to_mite import main
 
     har = _sample_har(tmp_path)
     out = tmp_path / "journey.py"
-    opts = docopt(
-        main.__doc__,
+    assert main(
         ["har", str(har), str(out), "--host=*.shop.example", "--host=x.test",
          "--include-static", "--sleep-time=0"],
-    )
-    main.har_converter(opts)
+    ) is None
     # 9 requests plus site.css, app.js, tea.png and the preflight; CDN assets
     # are on another host
     assert "Wrote 13 requests" in capsys.readouterr().out
     assert "/static/site.css" in out.read_text()
+
+
+def test_cli_rejects_a_sleep_time_that_is_not_a_number(tmp_path):
+    from docopt import DocoptExit
+
+    from mite_browser.har_to_mite import main
+
+    with pytest.raises(DocoptExit, match="--sleep-time must be a number of seconds"):
+        main(["har", str(_sample_har(tmp_path)), str(tmp_path / "j.py"), "--sleep-time=abc"])
 
 
 def test_har_convert_to_mite_real_recording(tmp_path):

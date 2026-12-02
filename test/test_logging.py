@@ -14,7 +14,7 @@ from mite.cli.test import (
 )
 from mite.logoutput import (
     BenchmarkSpec,
-    HttpStatsOutput,
+    RequestStatsOutput,
     _parse_pct_spec,
     _StatsBucket,
     load_benchmark_percentiles,
@@ -30,10 +30,10 @@ def test_journey_logging():
 
     optsFalse = {}
 
-    h = HttpStatsOutput(optsTrue)
+    h = RequestStatsOutput(optsTrue)
     assert h._journey_logging is True
 
-    h = HttpStatsOutput(optsFalse)
+    h = RequestStatsOutput(optsFalse)
     assert h._journey_logging is False
 
 
@@ -74,7 +74,7 @@ def txn_config(pct_config):
 
 
 def _stats(opts=None, messages=()):
-    h = HttpStatsOutput({"--benchmark-percentiles": "50:0,90:100", **(opts or {})})
+    h = RequestStatsOutput({"--benchmark-percentiles": "50:0,90:100", **(opts or {})})
     for msg in messages:
         h.process_message(msg)
     h.finalise()
@@ -274,7 +274,7 @@ def test_threshold_breach_names_transaction(caplog):
 
 
 def test_pct_formats_exact_index():
-    h = HttpStatsOutput({})
+    h = RequestStatsOutput({})
     h._global.recent_resp_times.extend([0.1, 0.2, 0.3])
     assert h._pct(50) == "0.200000"
 
@@ -304,7 +304,7 @@ def test_cli_error_threshold_used_without_config():
 
 
 def test_error_threshold_defaults_to_zero():
-    assert HttpStatsOutput({}).max_errors_threshold == 0
+    assert RequestStatsOutput({}).max_errors_threshold == 0
 
 
 def test_star_error_threshold_overrides_cli_option(pct_config):

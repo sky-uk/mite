@@ -172,6 +172,14 @@ need. List them alongside the other processors you want:
 
    mite stats --stats-include-processors=mite,mite_http,mite_http_extended
 
+A plugin makes a processor opt-in by registering it in the
+``mite_stats_opt_in`` entry point group instead of ``mite_stats``:
+
+.. code-block:: toml
+
+   [project.entry-points.mite_stats_opt_in]
+   mite_http_extended = "mite_http.stats:EXTENDED_HTTP_STATS"
+
 Available processors
 --------------------
 
@@ -189,3 +197,20 @@ The following processors are provided by mite:
   testing, including page load, network resource and paint timings
 - ``mite_selenium`` – statistics about miteʼs selenium-integrated
   browser testing
+
+Benchmark requests
+------------------
+
+The benchmark (``mite.logoutput:RequestStatsOutput``) counts as requests the
+message types that plugins register, whose messages carry a ``total_time``,
+through the ``mite_benchmark_requests`` entry point group. A plugin adds
+its own without changing mite itself:
+
+.. code-block:: toml
+
+   [project.entry-points.mite_benchmark_requests]
+   my_plugin = "my_plugin.message_types:BENCHMARK_REQUESTS"
+
+where ``BENCHMARK_REQUESTS`` is a collection of message type names.
+``mite_http`` registers ``http_metrics``, and ``mite_selenium`` its page load
+and network resource metrics, this way.

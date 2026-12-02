@@ -13,7 +13,6 @@ Usage:
     mite [options] stats [--stats-in-socket=SOCKET] [--stats-out-socket=SOCKET] [--stats-include-processors=PROCESSORS] [--stats-exclude-processors=PROCESSORS]
     mite [options] receiver RECEIVE_SOCKET [--processor=PROCESSOR]...
     mite [options] exporter [--stats-out-socket=SOCKET] (--stats-output=URL)...
-    mite [options] har HAR_FILE_PATH CONVERTED_FILE_PATH [--host=HOST]... [--include-static] [--sleep-time=SLEEP]
     mite [options] cat [--prettify-timestamps] MSGPACK_FILE_PATH
     mite [options] uncat
     mite [options] influxdb init URL...
@@ -26,8 +25,6 @@ Arguments:
     CONFIG_SPEC             Identifier for config callable returning dict of config
     JOURNEY_SPEC            Identifier for journey async callable
     VOLUME_MODEL_SPEC       Identifier for volume model callable
-    HAR_FILE_PATH           Path for the har file to convert into a mite journey
-    CONVERTED_FILE_PATH     Path to write the converted mite script to when converting a har file
     PROCESSOR               Class for message handling, must have either process_message or process_raw_message methods
     URL                     InfluxDB stats output URL to initialise, as given to --stats-output
 
@@ -90,11 +87,8 @@ Options:
     --collector-roll=NUM_LINES                              How many lines per collector output file [default: 100000]
     --collector-use-json                                    Output in json format rather than msgpack
     --recorder-dir=DIRECTORY                                Set the recorders output directory [default: recorder_data]
-    --sleep-time=SLEEP                                      Seconds between request starts; 0 uses the recorded gaps [default: 1]
-    --host=HOST                                             Host to keep when converting a HAR (repeatable, globs like *.example.com allowed)
-    --include-static                                        Keep static assets and CORS preflights when converting a HAR
     --logging-webhook=URL                                   URL of an HTTP server to log test runs to
-    --message-processors=PROCESSORS                         Classes to connect to the message bus for local testing [default: mite.logoutput:HttpStatsOutput,mite.logoutput:MsgOutput]
+    --message-processors=PROCESSORS                         Classes to connect to the message bus for local testing [default: mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput]
     --prettify-timestamps                                   Reformat unix timestamps to human readable dates
     --journey-logging                                       Log errors on a per journey basis
     --report                                                Report stats at the end of the test
@@ -109,8 +103,10 @@ Options:
 """
 
 import asyncio
+import importlib.metadata
 import logging
 import os
+import re
 import sys
 from urllib.request import Request as UrlLibRequest
 from urllib.request import urlopen
@@ -311,29 +307,74 @@ def configure_python_path(opts):
         sys.path.insert(0, os.getcwd())
 
 
-def har_converter(opts):
-    # Deferred, this import is only needed by this one command.
-    # mite runner/controller/duplicator/collector never call it.
-    from .har_to_mite import HarConversionError, har_convert_to_mite
+COMMANDS_ENTRY_POINT_GROUP = "mite_commands"
+CORE_COMMANDS = frozenset(re.findall(r"^ +mite \[options\] (\w+)", __doc__, re.MULTILINE))
 
+
+def _command_word(argv):
+    """Index and value of the first argument that isn't one of the global
+    [options] (or an option's value), i.e. the command name."""
+    takes_value = {
+        name
+        for option in docopt.parse_defaults(__doc__)
+        if option.argcount
+        for name in (option.short, option.long)
+        if name
+    }
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if not arg.startswith("-"):
+            return i, arg
+        i += 2 if arg in takes_value else 1
+    return None, None
+
+
+def _plugin_commands():
+    return {
+        ep.name: ep
+        for ep in importlib.metadata.entry_points(group=COMMANDS_ENTRY_POINT_GROUP)
+        if ep.name not in CORE_COMMANDS
+    }
+
+
+def _usage():
+    """The usage text, with the commands installed plugins add."""
+    commands = _plugin_commands()
+    if not commands:
+        return __doc__
+    lines = "\n".join(f"    mite [options] {name} ...  ({ep.value.split(':')[0]})" for name, ep in sorted(commands.items()))
+    return f"{__doc__}\nCommands added by plugins (see their own --help):\n{lines}\n"
+
+
+def _run_plugin_command(entry_point, argv, index):
+    """Run a command a plugin registers in the mite_commands entry point
+    group. Its value is a function called with the command line from the
+    command name onwards; the global [options] before it apply as usual."""
+    global_opts = docopt.docopt(
+        "Usage:\n    mite [options]\n\n" + __doc__[__doc__.index("Options:"):],
+        argv=argv[:index],
+    )
+    setup_logging(global_opts)
+    configure_python_path(global_opts)
     try:
-        requests = har_convert_to_mite(
-            opts["HAR_FILE_PATH"],
-            opts["CONVERTED_FILE_PATH"],
-            opts["--sleep-time"],
-            hosts=opts["--host"],
-            include_static=opts["--include-static"],
-        )
-    except HarConversionError as e:
-        print(e, file=sys.stderr)
-        sys.exit(1)
-    print(f"Wrote {len(requests)} requests to {opts['CONVERTED_FILE_PATH']}")
+        command = entry_point.load()
+    except ImportError as e:
+        sys.exit(f"mite: the {entry_point.name} command is not available on this host: {e}")
+    sys.exit(command(argv[index:]))
 
 
-def main():
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     if os.environ.get("MITE_PROFILE", "0") != "1":
         asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
-    opts = docopt.docopt(__doc__)
+    index, word = _command_word(argv)
+    if word is not None and word not in CORE_COMMANDS:
+        entry_point = _plugin_commands().get(word)
+        if entry_point is not None:
+            return _run_plugin_command(entry_point, argv, index)
+    opts = docopt.docopt(_usage(), argv=argv)
     setup_logging(opts)
     configure_python_path(opts)
     # Deferred like the other stats imports; only needed to recognise the error
@@ -368,8 +409,6 @@ def _run_command(opts):
         influxdb_init(opts)
     elif opts["recorder"]:
         recorder(opts)
-    elif opts["har"]:
-        har_converter(opts)
     elif opts["cat"]:
         cat(opts)
     elif opts["uncat"]:

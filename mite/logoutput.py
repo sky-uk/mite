@@ -1,3 +1,4 @@
+import importlib.metadata
 import logging
 import math
 import statistics
@@ -5,7 +6,12 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from .message_types import ERRORS
 from .utils import spec_import
+
+logger = logging.getLogger(__name__)
+
+BENCHMARK_REQUESTS_ENTRY_POINT_GROUP = "mite_benchmark_requests"
 
 
 class MsgOutput:
@@ -381,7 +387,7 @@ class GenericStatsOutput:
         if msg_type in self.message_types:
             for bucket in self._buckets_for(message):
                 bucket.add_response(message["total_time"], message.get("download_size", 0))
-        elif msg_type in ("error", "exception"):
+        elif msg_type in ERRORS:
             for bucket in self._buckets_for(message):
                 bucket.add_error()
             if self._journey_logging:
@@ -473,15 +479,30 @@ class GenericStatsOutput:
         return self._global.req_sec_within_stdev or 0
 
 
-class HttpStatsOutput(GenericStatsOutput):
-    message_types = {
-        "http_metrics",
-        "selenium_page_load_metrics",
-        "selenium_network_resource_metrics",
-    }
-    log_name = "Http"
+def load_benchmark_request_types():
+    """Message types the benchmark counts as requests: those plugins register
+    through the ``mite_benchmark_requests`` entry point group (each a
+    collection of message type names, whose messages have a ``total_time``).
+    A plugin that can't be imported on this host is skipped with a warning, as
+    for ``mite_stats``."""
+    types = set()
+    for entry_point in importlib.metadata.entry_points(group=BENCHMARK_REQUESTS_ENTRY_POINT_GROUP):
+        try:
+            types.update(entry_point.load())
+        except ImportError as e:
+            logger.warning(
+                f"Not counting {entry_point.name} messages as benchmark requests: "
+                f"it could not be loaded on this host: {e}"
+            )
+    return frozenset(types)
 
 
-class FinagleStatsOutput(GenericStatsOutput):
-    message_types = {"finagle_metrics"}
-    log_name = "Finagle"
+class RequestStatsOutput(GenericStatsOutput):
+    """Benchmark statistics for the message types plugins register as
+    requests (see :func:`load_benchmark_request_types`)."""
+
+    log_name = "Request"
+
+    def __init__(self, opts, period=2):
+        super().__init__(opts, period)
+        self.message_types = load_benchmark_request_types()

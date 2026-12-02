@@ -53,9 +53,10 @@ Option                                                  Fails the run when
 ``--benchmark-percentiles=...``                         a percentile is at or above its threshold (``--report`` only)
 ======================================================  ===========================================================
 
-Response times are taken from the ``total_time`` of each HTTP request
-(and Selenium page load and network resource), not from the duration of
-the transactions or journeys around them.
+Response times are taken from the ``total_time`` of each request, not
+from the duration of the transactions or journeys around them.  What
+counts as a request is registered by plugins: ``mite_http`` registers HTTP
+requests, and ``mite_selenium`` page loads and network resources.
 
 Percentiles and error thresholds
 --------------------------------

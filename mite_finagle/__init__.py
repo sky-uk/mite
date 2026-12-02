@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from functools import wraps
 from itertools import count
 
+from .message_types import FINAGLE_METRICS
 from .mux import CanTinit, Dispatch, Init, Message, Ping
 from .thrift import _ThriftError
 
@@ -127,7 +128,7 @@ class MiteFinagleConnection:
 
     def _send_stat(self, name, sent_time, had_error):
         self._context.send(
-            "finagle_metrics",
+            FINAGLE_METRICS,
             start_time=sent_time,
             total_time=time.time() - sent_time,
             function=name,

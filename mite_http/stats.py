@@ -2,6 +2,8 @@ import os
 
 from mite.stats import Counter, Extractor, Histogram, extractor, matcher_by_type
 
+from .message_types import HTTP_METRICS
+
 
 def _optional_extractor(labels, value_fn):
     """Like mite.stats.extractor, but skips messages for which value_fn returns None
@@ -56,12 +58,12 @@ def _generate_stats():
     return (
         Counter(
             name='mite_http_response_total',
-            matcher=matcher_by_type('http_metrics'),
+            matcher=matcher_by_type(HTTP_METRICS),
             extractor=extractor('test journey transaction method response_code'.split()),
         ),
         Histogram(
             name='mite_http_response_time_seconds',
-            matcher=matcher_by_type('http_metrics'),
+            matcher=matcher_by_type(HTTP_METRICS),
             extractor=extractor(['transaction'], 'total_time'),
             bins=bins,
         ),
@@ -94,12 +96,12 @@ _EXTENDED_SIZE_HISTOGRAMS = (
 
 
 def _generate_extended_stats():
-    # Opt-in (see DEFAULT_EXCLUDED_PROCESSORS in mite.stats): enable by naming
+    # Opt-in (registered in the mite_stats_opt_in group): enable by naming
     # mite_http_extended in --stats-include-processors
     return tuple(
         Histogram(
             name=name,
-            matcher=matcher_by_type('http_metrics'),
+            matcher=matcher_by_type(HTTP_METRICS),
             extractor=_optional_extractor(['transaction'], value),
             bins=bins,
         )

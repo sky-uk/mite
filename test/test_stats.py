@@ -62,6 +62,13 @@ class EntryPointMock:
         return [_counter(self.__val)]
 
 
+def _groups(stats=(), opt_in=()):
+    """An importlib.metadata.entry_points stand-in returning each group's own
+    entry points."""
+    groups = {"mite_stats": list(stats), "mite_stats_opt_in": list(opt_in)}
+    return lambda group: groups.get(group, [])
+
+
 class TestModularity:
     def test_modularity(self):
         with mock.patch(
@@ -77,7 +84,7 @@ class TestModularity:
     def test_modularity_include(self):
         with mock.patch(
             "importlib.metadata.entry_points",
-            return_value=[EntryPointMock(group="x"), EntryPointMock(group="y")],
+            side_effect=_groups([EntryPointMock(group="x"), EntryPointMock(group="y")]),
         ):
             s = Aggregator([], include=["x"])
             assert _names(s) == ["x"]
@@ -91,23 +98,30 @@ class TestModularity:
             assert _names(s) == ["y"]
 
     def _entry_points_with_opt_in(self):
-        return [EntryPointMock(group="x"), EntryPointMock(group="mite_http_extended")]
+        # Any plugin can register opt-in stats; core doesn't name them
+        return _groups([EntryPointMock(group="x")], opt_in=[EntryPointMock(group="extra")])
 
     def test_opt_in_processor_excluded_by_default(self):
         with mock.patch(
-            "importlib.metadata.entry_points", return_value=self._entry_points_with_opt_in()
+            "importlib.metadata.entry_points", side_effect=self._entry_points_with_opt_in()
         ):
             assert _names(Aggregator([])) == ["x"]
             assert _names(Aggregator([], exclude=["y"])) == ["x"]
 
     def test_opt_in_processor_included_by_name(self):
         with mock.patch(
-            "importlib.metadata.entry_points", return_value=self._entry_points_with_opt_in()
+            "importlib.metadata.entry_points", side_effect=self._entry_points_with_opt_in()
         ):
-            s = Aggregator([], include=["mite_http_extended"])
-            assert _names(s) == ["mite_http_extended"]
-            s = Aggregator([], include=["x", "mite_http_extended"])
-            assert _names(s) == ["x", "mite_http_extended"]
+            s = Aggregator([], include=["extra"])
+            assert _names(s) == ["extra"]
+            s = Aggregator([], include=["x", "extra"])
+            assert _names(s) == ["x", "extra"]
+
+    def test_mite_http_extended_is_opt_in(self):
+        assert "mite_http_extended" not in _names(Aggregator([]))
+        assert any(
+            n.startswith("mite_http_dns") for n in _names(Aggregator([], include=["mite_http_extended"]))
+        )
 
     def test_import_error_is_a_warning(self):
         with mock.patch(

@@ -20,7 +20,7 @@ class TestMiteHttpTraced:
     @pytest.mark.asyncio
     async def test_mite_http_traced_decorator_applies_session_pool(self, httpserver):
         """Test that @mite_http_traced applies SessionPool.decorator"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("hi")
         context = MockContext()
@@ -38,7 +38,7 @@ class TestMiteHttpTraced:
     @pytest.mark.asyncio
     async def test_mite_http_traced_creates_journey_span(self, httpserver):
         """Test that @mite_http_traced creates a journey span"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite.otel.tracing import get_tracer
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
@@ -72,7 +72,7 @@ class TestMiteHttpTraced:
     @pytest.mark.asyncio
     async def test_mite_http_traced_with_exception(self, httpserver):
         """Test that @mite_http_traced handles exceptions correctly"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite.otel.tracing import get_tracer
 
         context = MockContext()
@@ -96,7 +96,7 @@ class TestMiteHttpTraced:
     async def test_mite_http_traced_with_context_attributes(self, httpserver):
         """Test that @mite_http_traced captures context attributes"""
         from mite.context import Context
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite.otel.tracing import get_tracer
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
@@ -137,7 +137,7 @@ class TestMiteHttpTraced:
 
             importlib.reload(mite.otel.config)
             importlib.reload(mite.otel.instrumentation)
-            from mite.otel.instrumentation import mite_http_traced
+            from mite_http.otel import mite_http_traced
 
             httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
             context = MockContext()
@@ -163,7 +163,7 @@ class TestMiteHttpTraced:
     @pytest.mark.asyncio
     async def test_mite_http_traced_preserves_function_metadata(self):
         """Test that @mite_http_traced preserves function name and docstring"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
 
         @mite_http_traced
         async def my_special_journey(ctx):
@@ -177,7 +177,7 @@ class TestMiteHttpTraced:
     async def test_mite_http_traced_with_transaction(self, httpserver):
         """Test that @mite_http_traced works with ctx.transaction()"""
         from mite.context import Context
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
 
@@ -466,7 +466,7 @@ class TestSelectiveInstrumentation:
     @pytest.mark.asyncio
     async def test_context_variable_isolation(self, httpserver):
         """Test that context variable properly isolates traced/untraced journeys"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite.otel.instrumentation import is_in_traced_journey
         from mite_http import mite_http
 
@@ -517,7 +517,7 @@ class TestImportOrderIndependence:
     async def test_import_traced_before_mite_http(self, httpserver):
         """Test importing mite_http_traced before mite_http module"""
         # This should work regardless of import order
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
         context = MockContext()
@@ -533,7 +533,7 @@ class TestImportOrderIndependence:
     async def test_import_mite_http_before_traced(self, httpserver):
         """Test importing mite_http before mite_http_traced"""
         # Already imported in this file, but test still works
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite_http import mite_http  # noqa: F401
 
         httpserver.expect_oneshot_request("/test", "GET").respond_with_data("ok")
@@ -553,7 +553,7 @@ class TestDecoratorEventLoopMemoization:
     @pytest.mark.asyncio
     async def test_mite_http_traced_eventloop_memoization(self):
         """Test that @mite_http_traced works with event loop memoization"""
-        from mite.otel import mite_http_traced
+        from mite_http.otel import mite_http_traced
         from mite_http import SessionPool
 
         @mite_http_traced
@@ -599,7 +599,7 @@ class TestAcurlIntegration:
         return tracer, span
 
     def test_patch_applies_to_session_wrapper(self):
-        import mite.otel.acurl_integration as integration
+        import mite_http.otel as integration
         from mite_http import AcurlSessionWrapper
 
         names = ["get", "post", "put", "patch", "delete", "head", "options", "request"]
@@ -620,15 +620,15 @@ class TestAcurlIntegration:
     async def test_traced_get_creates_client_span_with_attributes(self):
         from unittest.mock import AsyncMock
 
-        from mite.otel.acurl_integration import _create_http_method_wrapper
+        from mite_http.otel import _create_http_method_wrapper
 
         response = self._response()
         original = AsyncMock(return_value=response)
         traced = _create_http_method_wrapper("get", original)
         tracer, span = self._tracer_with_span()
 
-        with patch("mite.otel.instrumentation.is_in_traced_journey", return_value=True), patch(
-            "mite.otel.acurl_integration.get_tracer", return_value=tracer
+        with patch("mite_http.otel.is_in_traced_journey", return_value=True), patch(
+            "mite_http.otel.get_tracer", return_value=tracer
         ):
             assert await traced("self", "https://example.com/a") is response
 
@@ -649,15 +649,15 @@ class TestAcurlIntegration:
     async def test_untraced_call_creates_no_span(self):
         from unittest.mock import AsyncMock
 
-        from mite.otel.acurl_integration import _create_http_method_wrapper
+        from mite_http.otel import _create_http_method_wrapper
 
         original = AsyncMock(return_value="resp")
         traced = _create_http_method_wrapper("get", original)
         tracer, _ = self._tracer_with_span()
         headers = {"A": "1"}
 
-        with patch("mite.otel.instrumentation.is_in_traced_journey", return_value=False), patch(
-            "mite.otel.acurl_integration.get_tracer", return_value=tracer
+        with patch("mite_http.otel.is_in_traced_journey", return_value=False), patch(
+            "mite_http.otel.get_tracer", return_value=tracer
         ):
             await traced("self", "https://example.com", headers=headers)
 
@@ -668,7 +668,7 @@ class TestAcurlIntegration:
     async def test_callers_headers_dict_not_modified(self):
         from unittest.mock import AsyncMock
 
-        from mite.otel.acurl_integration import _create_http_method_wrapper
+        from mite_http.otel import _create_http_method_wrapper
 
         original = AsyncMock(return_value=self._response())
         traced = _create_http_method_wrapper("post", original)
@@ -679,9 +679,9 @@ class TestAcurlIntegration:
             h["traceparent"] = "00-abc-def-01"
             return h
 
-        with patch("mite.otel.instrumentation.is_in_traced_journey", return_value=True), patch(
-            "mite.otel.acurl_integration.get_tracer", return_value=tracer
-        ), patch("mite.otel.acurl_integration.inject_headers", side_effect=inject):
+        with patch("mite_http.otel.is_in_traced_journey", return_value=True), patch(
+            "mite_http.otel.get_tracer", return_value=tracer
+        ), patch("mite_http.otel.inject_headers", side_effect=inject):
             await traced("self", "https://example.com", headers=headers)
 
         assert headers == {"A": "1"}
@@ -692,15 +692,15 @@ class TestAcurlIntegration:
     async def test_request_method_is_traced(self):
         from unittest.mock import AsyncMock
 
-        from mite.otel.acurl_integration import _create_request_wrapper
+        from mite_http.otel import _create_request_wrapper
 
         response = self._response()
         original = AsyncMock(return_value=response)
         traced = _create_request_wrapper(original)
         tracer, _ = self._tracer_with_span()
 
-        with patch("mite.otel.instrumentation.is_in_traced_journey", return_value=True), patch(
-            "mite.otel.acurl_integration.get_tracer", return_value=tracer
+        with patch("mite_http.otel.is_in_traced_journey", return_value=True), patch(
+            "mite_http.otel.get_tracer", return_value=tracer
         ):
             assert await traced("self", "delete", "https://example.com/x") is response
 
