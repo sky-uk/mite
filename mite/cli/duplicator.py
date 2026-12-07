@@ -1,17 +1,17 @@
 """\
 Copy every message from one socket to several, so that several consumers
-(stats, collector, recorder) each get all the runners' messages.
+(mite stats, mite receiver) each get all the runners' messages.
 
 Usage:
     mite duplicator [options] (--out-socket=SOCKET)...
 
 Options:
     --in-socket=SOCKET   Socket the controller and runners send messages to; binds [default: tcp://127.0.0.1:14302]
-    --out-socket=SOCKET  Socket to copy the messages to, for stats, a collector, a recorder or a receiver to
-                         connect to; binds. Repeatable
+    --out-socket=SOCKET  Socket to copy the messages to, for mite stats or mite receiver to connect to;
+                         binds. Repeatable
 
 Examples:
-    # take the runners' and controller's messages on 14302; copy them for stats and a collector
+    # take the runners' and controller's messages on 14302; copy them for stats and a receiver
     mite duplicator --in-socket=tcp://0.0.0.0:14302 --out-socket=tcp://0.0.0.0:14304 --out-socket=tcp://0.0.0.0:14303
 
 Sending the process SIGUSR1 prints the next 100 messages it copies (or the

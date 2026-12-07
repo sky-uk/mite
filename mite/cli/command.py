@@ -53,11 +53,12 @@ def command(usage):
             configure_python_path(opts)
             # Deferred like the other stats imports; only needed to recognise the errors
             from ..benchmark import BenchmarkError
+            from ..processors import ProcessorError
             from ..stats_outputs import StatsOutputError
 
             try:
                 return run(opts)
-            except (BenchmarkError, CommandError, StatsOutputError) as e:
+            except (BenchmarkError, CommandError, ProcessorError, StatsOutputError) as e:
                 sys.exit(f"mite: {e}")
 
         main.usage = usage
