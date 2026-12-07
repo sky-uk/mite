@@ -282,6 +282,102 @@ Journeys written for the old fork work unchanged:
 - `mite_dns_time` (never registered); replaced by
   `mite_http_dns_time_seconds` in `mite_http_extended`.
 
+#### feature/cli-rework-4.0
+
+<!-- merged: feature/cli-rework-4.0 -->
+
+Fewer options, each doing more, and help for each command.
+
+##### Replaces earlier entries
+
+- feature/stats-pipeline-4.0: `--stats-include-processors` (including on
+  `mite influxdb init`) is now `--stats-processors`, and
+  `--stats-exclude-processors` is removed.
+- feature/stats-pipeline-4.0: the `--benchmark-percentiles` spec form,
+  `--report` and the `--*-threshold` options are now `--benchmark`; spec
+  dicts use `"p90"`-style keys and `"errors"` instead of integer keys and
+  `"max_errors_threshold"`.
+
+##### Breaking changes
+
+- **`--benchmark`** replaces `--report`, `--benchmark-percentiles`,
+  `--max-errors-threshold`, `--max-response-time-threshold`,
+  `--mean-response-time-threshold`,
+  `--standard-deviation-response-time-threshold` and
+  `--standard-deviation-req-sec-threshold`. It takes one dict of settings,
+  as inline JSON, a `.json` file or a `module:attribute` spec, and prints
+  the report:
+  - keys `p1`-`p99`, `mean`, `max`, `stdev` (ms), `rps_stdev` (req/s) and
+    `errors`; each value is the most allowed, or `null` to report only
+    (`0` no longer means "not checked");
+  - a flat dict applies to the whole run; a dict keyed by `"*"` and
+    transaction names sets each one, and every key works for both (mean,
+    max and the standard deviations were whole-run only);
+  - a value equal to its limit passes (percentiles failed when equal);
+  - percentile limits are checked whether or not the report is printed;
+  - unchanged: the whole run reports p50/p90/p98/p99 unless it names
+    percentiles, and allows no errors unless it sets `errors`.
+- **`--stats-processors`** replaces `--stats-include-processors`:
+  `--stats-processors=mite,mite_http` uses only those. Excluding is
+  removed (`--stats-exclude-processors`, and the `exclude` argument of
+  `mite.stats.Aggregator` and `load_stats_entry_points`): list the
+  processors to use instead.
+- **`--tuning`** replaces `--spawn-rate`, `--max-loop-delay`,
+  `--delay-start-seconds` and `--runner-max-journeys`:
+  `--tuning=spawn_rate=200000,max_journeys=500`. Each command accepts only
+  the keys it uses. `--min-loop-delay` is removed; it did nothing.
+- **`--in-socket` and `--out-socket`** name every component's message
+  sockets: where its messages come from and where it sends them. They
+  replace `--message-socket`, `--stats-in-socket`, `--stats-out-socket`,
+  `--collector-socket`, `--recorder-socket`, the duplicator's `OUT_SOCKET`
+  arguments (now repeated `--out-socket`) and the receiver's
+  `RECEIVE_SOCKET` argument (now `--in-socket`). Defaults are unchanged.
+  `--controller-socket` stays.
+- **Options belong to commands.** Each command accepts only its own
+  options, plus the global `--log-level`, `--exclude-working-directory` and
+  `--message-backend`, which can go before or after the command name. For
+  example `mite runner --report` is now an error.
+- `mite.logoutput`'s benchmark settings API (`load_benchmark_percentiles`,
+  `BenchmarkSpec`, the threshold properties of `RequestStatsOutput`) and
+  `mite.cli.test`'s report functions move to `mite.benchmark`.
+  `RequestStatsOutput.benchmark_rows` gives the rows to check and report.
+
+##### Added
+
+- `mite COMMAND --help` shows that command's options and examples; `mite
+  --help` lists the commands and the global options (39 lines, from 126).
+- `mite --version` prints the version (it printed nothing).
+
+##### Fixed
+
+- `mite influxdb init`'s exit status is the process's (it always exited 0).
+- A bad `--benchmark` or `--tuning` value, and a test exceeding its
+  limits, end with a one-line message rather than a traceback.
+- Help texts corrected against the code (which components bind and which
+  connect, what the recorder keeps, what `--max-loop-delay` means to the
+  controller and the runner).
+
+##### Migration
+
+| 3.x / earlier 4.0 | 4.0 |
+|---|---|
+| `--report --max-errors-threshold=25 --benchmark-percentiles=50:0,90:400,98:1100,99:0` | `--benchmark='{"p50": null, "p90": 400, "p98": 1100, "p99": null, "errors": 25}'` |
+| `--max-response-time-threshold=2000 --mean-response-time-threshold=300` | `--benchmark='{"max": 2000, "mean": 300}'` |
+| `--standard-deviation-response-time-threshold=50 --standard-deviation-req-sec-threshold=5` | `--benchmark='{"stdev": 50, "rps_stdev": 5}'` |
+| `--benchmark-percentiles=my.module:spec` with `{"*": {90: 400, "max_errors_threshold": 5}, "Login": {99: 800}}` | `--benchmark=my.module:spec` with `{"*": {"p90": 400, "errors": 5}, "Login": {"p99": 800}}` |
+| a `0` percentile threshold (report only) | `null` |
+| `--stats-include-processors=mite,mite_http` | `--stats-processors=mite,mite_http` |
+| `--stats-exclude-processors=mite_kafka` | `--stats-processors=` listing the ones to use |
+| `--spawn-rate=200000 --delay-start-seconds=5` | `--tuning=spawn_rate=200000,delay_start=5` |
+| `--runner-max-journeys=500 --max-loop-delay=0.5` | `--tuning=max_journeys=500,max_loop_delay=0.5` |
+| `--min-loop-delay=N` | remove it |
+| controller, runner, scenario/journey test: `--message-socket=S` | `--out-socket=S` |
+| `mite duplicator --message-socket=S1 S2 S3` | `mite duplicator --in-socket=S1 --out-socket=S2 --out-socket=S3` |
+| `mite stats --stats-in-socket=S1 --stats-out-socket=S2` | `mite stats --in-socket=S1 --out-socket=S2` |
+| `mite exporter --stats-out-socket=S` | `mite exporter --in-socket=S` |
+| `mite collector --collector-socket=S`, `mite recorder --recorder-socket=S` | `--in-socket=S` |
+| `mite receiver S --processor=P` | `mite receiver --in-socket=S --processor=P` |
+
 ## [2.12.0] - 2026-10-27
 
 Non-breaking prep for the dependency slim above.

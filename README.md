@@ -62,7 +62,8 @@ docker build -t mite .
 docker run --rm -it mite sh
 ```
 
-Run `mite --help` for a full list of commands
+Run `mite --help` for the list of commands, and `mite COMMAND --help` for
+a command's options and examples, e.g. `mite scenario --help`.
 
 ### Optional install extras
 
