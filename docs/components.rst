@@ -48,7 +48,7 @@ Stats
 -----
 
 The mite stats component aggregates statistics out of the messages
-passed from the collector.  As many stats daemons can be run as is
+passed on by the duplicator.  As many stats daemons can be run as is
 necessary to achieve desired throughput. It can be passed an optional
 in and out socket, but in our case we'll just run it with default
 sockets.
@@ -57,103 +57,80 @@ sockets.
 
     mite stats
 
-The default in socket is ``tcp://127.0.0.1:14304``` which we previously
+The default in socket is ``tcp://127.0.0.1:14304``, which we previously
 told our duplicator to output on.  The default output socket is on
 port 14305.
 
-Collector
----------
+.. _receiver-component:
 
-The mite collector is an optional component designed to write the raw
-logs to files.  It defaults to writing 10000 log lines to a file before
-rolling and timestamping the file.  The most recent file is named
-``current``.  Again, as many of these can be run as is necessary to
-achieve throughput.  However, each collector must be passed a different
-``--collector-dir``, to avoid them overwriting each otherʼs logs.  The
-log lines will be round-robined across all the collectorsʼ output
-directories.
+Receiver and processors
+-----------------------
+
+``mite receiver`` reads the messages from one of the duplicatorʼs out
+sockets and passes them to **processors**.  Each ``--processor`` names a
+class or factory (``module:attribute``), optionally called with literal
+arguments, which are parsed rather than evaluated:
 
 .. code-block:: sh
 
-   mite collector --collector-dir mite-logs
+   mite receiver --in-socket=tcp://127.0.0.1:14303 \
+       --processor='mite.collector:Collector("mite-logs", roll_after=10000)' \
+       --processor='mite.recorder:Recorder("recorder_data")' \
+       --processor=my_tests.processors:PrintProcessor
+
+A processor has a ``process_message(message)`` method, given each message
+as a dict, and/or a ``process_raw_message(raw)`` method, given it as
+msgpack bytes.  If it has a ``close()`` method, thatʼs called when the
+receiver stops (on SIGINT or SIGTERM).  The test commands take the same
+``--processor`` option, adding to the processors they always use.
+
+.. code-block:: python
+
+   # my_tests/processors.py
+   class PrintProcessor:
+       def process_message(self, message):
+           print(message)
+
+mite has two processors: the collector and the recorder.
+
+Collector
+~~~~~~~~~
+
+``mite.collector:Collector`` writes every message to files, for reading
+with ``mite cat``:
+
+.. code-block:: python
+
+   Collector(target_dir="collector_data", roll_after=100000, collector_id=None,
+             filter_fn=None, use_json=False)
+
+It writes to ``current`` in ``target_dir``, which is moved aside every
+``roll_after`` messages to a file named after its start and end times (and
+``collector_id``, if given).  ``filter_fn`` is a function, or its
+``module:attribute`` spec, given each message as msgpack bytes; only those
+it returns true for are written.  ``use_json`` writes JSON lines rather
+than msgpack.
+
+To keep up with more messages, run several receivers with collectors on
+the same duplicator out socket: the messages are shared between them.
+Give each its own ``target_dir``, or they overwrite each otherʼs files.
 
 .. _recorder-component:
 
 Recorder
---------
+~~~~~~~~
 
-The mite recorder is an optional component designed to record data to
-disk.  It can be used for storing values created during
-:ref:`data creation scenarios <data-creation-scenarios>`, handling
-messages of the type ``data_created`` to write data and ``purge_data``
-to delete old recorded values.  There is an optional ``--recorder-dir``
-argument to specify a folder where files are created.
-
-.. code-block:: sh
-
-   mite recorder
-
-Logs are compressed with `msgpack`_; the repo includes a ``cat_msgpack.py``
-script for quickly dumping their contents (but the most common usage will
-be to read them in programmatically in test journey files).  We could also
-have specified an optional inbound socket but here we are relying on the
-default of ``tcp://127.0.0.1:14303``, previously specified as an output
-socket for the duplicator.
-
-.. _msgpack: https://msgpack.org/index.html
-
-.. _receiver-component:
-
-Receiver
---------
-
-The mite receiver component is a generic mechanism that can perform tasks
-not limited to fulfilling a single role (eg. stats, collector). This allows
-changing a mite pipeline more easily, without introducing new processes and
-network components. A ``mite.cli.receiver`` instance can have multiple custom
-``processors`` connected to it as either listeners or raw listeners and can
-dispatch incoming messages to them.
-
-.. code-block:: sh
-
-   mite receiver tcp://127.0.0.1:14303 \
-    --processor=my.custom.processors:StatsProcessor \
-    --processor=my.custom.processors:CollectorProcessor
-
-   mite receiver tcp://127.0.0.1:14310 \
-    --processor=my.custom.processors:PrintProcessor
-
-**Example custom processors:**
+``mite.recorder:Recorder`` keeps the test data that
+:ref:`data creation scenarios <data-creation-scenarios>` create, for
+datapools to read in later tests:
 
 .. code-block:: python
 
-    import os
-    from uuid import uuid4
+   Recorder(target_dir="recorder_data")
 
-    from mite import collector
-    from mite.stats import Aggregator
-    from mite.zmq import Sender
-
-
-    class StatsProcessor:
-        def __init__(self):
-            sender = Sender()
-            sender.bind("tcp://127.0.0.1:14310")
-            self.stats = Aggregator([sender])
-
-        def process_message(self, message):
-            return self.stats.process(message)
-
-    class CollectorProcessor:
-        def __init__(self):
-            self.collector = collector.Collector(collector_id=str(uuid4()))
-
-        def process_raw_message(self, message):
-            return self.collector.process_raw_message(message)
-
-    class PrintProcessor:
-        def process_message(self, message):
-            print(message)
+The ``data`` of each ``data_created`` message is appended to
+``<target_dir>/<name>.msgpack``, and a ``purge_data`` message deletes that
+file.  The files are msgpack; read them in a datapool, or with ``mite cat``.
 
 Plugin commands
 ---------------
