@@ -122,6 +122,7 @@ mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
 
 [project.entry-points.mite_commands]
 har = "mite_browser.har_to_mite:main"
+recorder = "mite_recorder.cli:main"
 
 [project.entry-points.mite_stats_outputs]
 influxdb1 = "mite.stats_outputs.influxdb:influxdb_output"
@@ -166,6 +167,7 @@ packages = [
     "mite_selenium",
     "mite_websocket",
     "mite_playwright",
+    "mite_recorder",
 ]
 
 [tool.hatch.envs.default]
@@ -351,7 +353,7 @@ line-ending = "auto"
 [tool.ruff.lint.isort]
 # NOTE: keep in sync with [tool.hatch.build.targets.wheel].packages and
 # [tool.coverage.run].source.
-known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool"]
+known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool", "mite_recorder"]
 force-single-line = false
 lines-after-imports = 2
 
@@ -383,6 +385,7 @@ source = [
     "mite_finagle",
     "mite_db_datapool",
     "mite_playwright",
+    "mite_recorder",
 ]
 omit = [
     "*/test/*",

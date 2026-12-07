@@ -10,7 +10,7 @@ import pytest
 from mite.cli import receiver as cli_receiver
 from mite.processors.collector import Collector
 from mite.processors import ProcessorError, add_processor, close_processors, load_processor, parse_processor
-from mite.processors.recorder import Recorder
+from mite_recorder import Recorder
 
 
 @pytest.mark.parametrize(
@@ -113,11 +113,6 @@ def test_collector_filter_given_as_a_spec(tmp_path):
     collector.close()
 
 
-def test_recorder_defaults_to_recorder_data(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    assert Recorder()._target_dir == str(tmp_path / "recorder_data")
-
-
 def test_receiver_command_wires_processors_and_closes_them(tmp_path):
     receiver = mock.Mock()
     backend = mock.Mock()
@@ -126,7 +121,8 @@ def test_receiver_command_wires_processors_and_closes_them(tmp_path):
         "receiver",
         "--in-socket=tcp://duplicator:14303",
         f'--processor=mite.processors.collector:Collector("{tmp_path}", use_json=True)',
-        f'--processor=mite.processors.recorder:Recorder("{tmp_path / "recorded"}")',
+        # a plugin's processor, like any other
+        f'--processor=mite_recorder:Recorder("{tmp_path / "recorded"}")',
     ]
     with mock.patch.object(cli_receiver, "_msg_backend_module", return_value=backend), mock.patch.object(
         cli_receiver, "run_receiver_until_stopped"

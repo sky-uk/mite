@@ -1,5 +1,5 @@
 """\
-Print a file of mite messages (msgpack, as the recorder and collector write)
+Print a file of msgpack messages, such as the collector writes,
 as JSON, one message per line.
 
 Usage:

@@ -17,6 +17,7 @@ db_datapool
 amqp
 websocket
 browser
+recorder
 selenium
 httpperf
 ```

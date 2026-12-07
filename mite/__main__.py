@@ -92,14 +92,18 @@ def _command_word(argv):
 def _run_plugin_command(entry_point, argv, index):
     """Run a command a plugin registers in the mite_commands entry point
     group. Its value is a function called with the command line from the
-    command name onwards; the global options before it apply as usual."""
-    global_opts = docopt.docopt(f"Usage:\n    mite [options]\n\n{GLOBAL_OPTIONS}", argv=argv[:index])
-    setup_logging(global_opts)
-    configure_python_path(global_opts)
+    command name onwards. One made with mite.cli.command.command, as mite's
+    own are, also gets the global options before the name, after it;
+    otherwise mite applies them."""
     try:
         command = entry_point.load()
     except ImportError as e:
         sys.exit(f"mite: the {entry_point.name} command is not available on this host: {e}")
+    if isinstance(getattr(command, "usage", None), str):
+        sys.exit(command(argv[index:] + argv[:index]))
+    global_opts = docopt.docopt(f"Usage:\n    mite [options]\n\n{GLOBAL_OPTIONS}", argv=argv[:index])
+    setup_logging(global_opts)
+    configure_python_path(global_opts)
     sys.exit(command(argv[index:]))
 
 

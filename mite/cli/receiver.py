@@ -1,7 +1,7 @@
 """\
 Read messages from a duplicator and pass them to processors: to keep them
-(mite.processors.collector:Collector), keep the test data journeys create
-(mite.processors.recorder:Recorder), or do anything else with your own.
+(mite.processors.collector:Collector), or do anything else with your own or
+plugins' processors.
 
 Usage:
     mite receiver [options] --in-socket=SOCKET (--processor=PROCESSOR)...
@@ -21,17 +21,13 @@ Processors:
         function (module:attribute) given each message's bytes; only those it
         returns true for are written.
 
-    mite.processors.recorder:Recorder(target_dir="recorder_data")
-        Appends the data of each data_created message to <name>.msgpack, and
-        deletes that file on purge_data, for datapools to read.
-
     Arguments can only be literals. For anything more, name a function of
     your own that returns the processor: --processor=my_tests.receivers:error_logs
     (see "Configuring processors in code" in docs/components.rst).
 
 Examples:
-    # keep every message, and the test data journeys create
-    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.processors.collector:Collector --processor='mite.processors.recorder:Recorder("/data/recorder_data")'
+    # keep every message, in collector_data
+    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.processors.collector:Collector
 
     # keep only some messages, as JSON
     mite receiver --in-socket=tcp://duplicator:14303 --processor='mite.processors.collector:Collector(filter_fn="my_tests.filters:errors_only", use_json=True)'
