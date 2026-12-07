@@ -337,15 +337,18 @@ Fewer options, each doing more, and help for each command.
   arguments (now repeated `--out-socket`) and the receiver's
   `RECEIVE_SOCKET` argument (now `--in-socket`). Defaults are unchanged.
   `--controller-socket` stays.
-- **Processors.** `mite receiver --in-socket=S --processor=P...` is the
-  one component that subscribes to a duplicator and does what its
-  processors do. `--processor` names a class or factory, optionally called
+- **Processors.** `mite receiver` subscribes to a duplicator and runs one
+  processor: by default the collector, so `mite receiver` alone does what
+  `mite collector` did, on the same default socket (`tcp://127.0.0.1:14303`).
+  `--processor` names another, as a class or factory, optionally called
   with literal arguments (parsed with `ast`, not evaluated):
   `--processor='mite.processors.collector:Collector("logs", roll_after=10000)'`.
+  For more than one processor, run more than one receiver. The receiver's
+  `--processor` is no longer repeatable.
   - **`mite collector` is removed**, with `--collector-dir`,
     `--collector-roll`, `--collector-filter` and `--collector-use-json`:
-    use the `mite.processors.collector:Collector` processor, whose
-    arguments are those settings.
+    use `mite receiver`, giving the collector's arguments in `--processor`
+    to change its settings.
   - **The test commands take `--processor`**, adding to the processors
     they always use (the benchmark's stats and message logging). It
     replaces `--message-processors`.
@@ -438,6 +441,8 @@ Fewer options, each doing more, and help for each command.
 | `mite stats --stats-in-socket=S1 --stats-out-socket=S2` | `mite stats --in-socket=S1 --out-socket=S2` |
 | `mite exporter --stats-out-socket=S` | `mite exporter --in-socket=S` |
 | `mite receiver S --processor=P` | `mite receiver --in-socket=S --processor=P` |
+| `mite receiver S --processor=P1 --processor=P2` | one `mite receiver --in-socket=... --processor=...` per processor |
+| `mite collector --collector-socket=S` | `mite receiver --in-socket=S` |
 | `mite collector --collector-socket=S --collector-dir=D --collector-roll=N --collector-filter=F --collector-use-json` | `mite receiver --in-socket=S --processor='mite.processors.collector:Collector("D", roll_after=N, filter_fn="F", use_json=True)'` |
 | `mite recorder --recorder-socket=S --recorder-dir=D` | `mite recorder --in-socket=S --dir=D` |
 | `mite scenario test ... --message-processors=mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput,X` | `mite scenario test ... --processor=X` |

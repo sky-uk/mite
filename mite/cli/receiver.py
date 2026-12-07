@@ -1,15 +1,16 @@
 """\
-Read messages from a duplicator and pass them to processors: to keep them
-(mite.processors.collector:Collector), or do anything else with your own or
-plugins' processors.
+Read messages from a duplicator and pass them to one processor: by default
+the collector, which keeps them in files; or your own or a plugin's. For
+more than one processor, run more than one receiver.
 
 Usage:
-    mite receiver [options] --in-socket=SOCKET (--processor=PROCESSOR)...
+    mite receiver [options]
 
 Options:
-    --in-socket=SOCKET     A duplicator out socket, to read messages from; connects
-    --processor=PROCESSOR  A processor, as a class or factory (module:attribute), optionally called with
-                           literal arguments: module:attribute(arg, key=value). Repeatable
+    --in-socket=SOCKET     A duplicator out socket, to read messages from; connects [default: tcp://127.0.0.1:14303]
+    --processor=PROCESSOR  The processor, as a class or factory (module:attribute), optionally called with
+                           literal arguments: module:attribute(arg, key=value)
+                           [default: mite.processors.collector:Collector]
 
 Processors:
     A processor has a process_message(message) method, given each message as a
@@ -27,13 +28,13 @@ Processors:
 
 Examples:
     # keep every message, in collector_data
-    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.processors.collector:Collector
+    mite receiver --in-socket=tcp://duplicator:14303
 
     # keep only some messages, as JSON
     mite receiver --in-socket=tcp://duplicator:14303 --processor='mite.processors.collector:Collector(filter_fn="my_tests.filters:errors_only", use_json=True)'
 
-    # your own processor
-    mite receiver --in-socket=tcp://duplicator:14303 --processor='my_tests.processors:SlowRequestLogger(threshold_ms=500)'
+    # your own processor, in a second receiver
+    mite receiver --in-socket=tcp://duplicator:14307 --processor='my_tests.processors:SlowRequestLogger(threshold_ms=500)'
 """
 
 from ..processors import add_processor, close_processors, load_processor
@@ -44,12 +45,11 @@ from .common import run_receiver_until_stopped
 
 @command(__doc__)
 def main(opts):
-    processors = [load_processor(text) for text in opts["--processor"]]
+    processor = load_processor(opts["--processor"])
     receiver = _msg_backend_module(opts).Receiver()
     receiver.connect(opts["--in-socket"])
-    for processor in processors:
-        add_processor(receiver, processor)
+    add_processor(receiver, processor)
     try:
         run_receiver_until_stopped(receiver)
     finally:
-        close_processors(processors)
+        close_processors([processor])

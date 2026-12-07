@@ -41,9 +41,10 @@ Test options:
     --tuning=SETTINGS              Comma separated key=value settings: spawn_rate, max_loop_delay,
                                    delay_start and max_journeys (see mite controller --help and
                                    mite runner --help)
-    --processor=PROCESSOR          Also pass every message to this processor; repeatable. A class or factory
-                                   (module:attribute), optionally called with literal arguments, e.g.
-                                   mite.processors.collector:Collector or 'mite.processors.collector:Collector("logs")'.
+    --processor=PROCESSOR          Also pass every message to this processor; repeatable, as a test is one
+                                   process (distributed, each processor runs in its own mite receiver).
+                                   A class or factory (module:attribute), optionally called with literal
+                                   arguments, e.g. 'mite.processors.collector:Collector("logs")'.
                                    See mite receiver --help
     --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
 """

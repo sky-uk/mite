@@ -113,31 +113,48 @@ def test_collector_filter_given_as_a_spec(tmp_path):
     collector.close()
 
 
-def test_receiver_command_wires_processors_and_closes_them(tmp_path):
+def _run_receiver(argv):
     receiver = mock.Mock()
     backend = mock.Mock()
     backend.Receiver.return_value = receiver
-    argv = [
-        "receiver",
-        "--in-socket=tcp://duplicator:14303",
-        f'--processor=mite.processors.collector:Collector("{tmp_path}", use_json=True)',
-        # a plugin's processor, like any other
-        f'--processor=mite_recorder:Recorder("{tmp_path / "recorded"}")',
-    ]
     with mock.patch.object(cli_receiver, "_msg_backend_module", return_value=backend), mock.patch.object(
         cli_receiver, "run_receiver_until_stopped"
     ) as run, mock.patch.object(cli_receiver, "close_processors") as close, mock.patch(
         "mite.cli.command.configure_python_path"
     ):
-        cli_receiver.main(argv)
-    receiver.connect.assert_called_once_with("tcp://duplicator:14303")
-    collector = receiver.add_raw_listener.call_args.args[0].__self__
-    recorder = receiver.add_listener.call_args.args[0].__self__
-    assert isinstance(collector, Collector) and collector._use_json
-    assert isinstance(recorder, Recorder)
+        cli_receiver.main(["receiver", *argv])
     run.assert_called_once_with(receiver)
-    assert close.call_args.args[0] == [collector, recorder]
+    return receiver, close.call_args.args[0]
+
+
+def test_receiver_runs_the_collector_by_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    receiver, closed = _run_receiver([])
+    # as mite collector did, on its socket and directory
+    receiver.connect.assert_called_once_with("tcp://127.0.0.1:14303")
+    collector = receiver.add_raw_listener.call_args.args[0].__self__
+    assert isinstance(collector, Collector)
+    assert collector._target_dir == str(tmp_path / "collector_data")
+    assert closed == [collector]
     collector.close()
+
+
+def test_receiver_runs_the_processor_it_is_given_instead(tmp_path):
+    # a plugin's processor, like any other
+    receiver, closed = _run_receiver(
+        ["--in-socket=tcp://duplicator:14306", f'--processor=mite_recorder:Recorder("{tmp_path}")']
+    )
+    receiver.connect.assert_called_once_with("tcp://duplicator:14306")
+    recorder = receiver.add_listener.call_args.args[0].__self__
+    assert isinstance(recorder, Recorder)
+    receiver.add_raw_listener.assert_not_called()
+    assert closed == [recorder]
+
+
+def test_receiver_runs_one_processor():
+    with mock.patch("mite.cli.command.configure_python_path"), pytest.raises(SystemExit) as exit_:
+        cli_receiver.main(["receiver", "--processor=a:B", "--processor=c:D"])
+    assert str(exit_.value.code).startswith("Usage:")
 
 
 def test_receiver_command_bad_processor_is_a_one_line_error():
