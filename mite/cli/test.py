@@ -47,7 +47,7 @@ Test options:
     --collector-dir=DIRECTORY      Directory to write all messages to [default: collector_data]
     --collector-roll=LINES         Messages per collector file [default: 100000]
     --recorder-dir=DIRECTORY       Directory to write created test data to [default: recorder_data]
-    --message-socket=SOCKET        Socket for the sender given to scenario functions that take one [default: tcp://127.0.0.1:14302]
+    --out-socket=SOCKET            Socket for the sender given to scenario functions that take one [default: tcp://127.0.0.1:14302]
     --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
     --memory-tracing               Print memory allocation differences every 60 seconds
 """

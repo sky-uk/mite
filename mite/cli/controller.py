@@ -10,8 +10,8 @@ Arguments:
     SCENARIO_SPEC  The scenario (module:attribute)
 
 Options:
-    --controller-socket=SOCKET   Socket runners connect to [default: tcp://127.0.0.1:14301]
-    --message-socket=SOCKET      Duplicator socket to send the controller's messages to [default: tcp://127.0.0.1:14302]
+    --controller-socket=SOCKET   Socket runners connect to; binds [default: tcp://127.0.0.1:14301]
+    --out-socket=SOCKET          The duplicator's in socket, to send messages to; connects [default: tcp://127.0.0.1:14302]
     --config=CONFIG_SPEC         Config loader (module:attribute) [default: mite.config:default_config_loader]
     --add-to-config=KEY:VALUE    Set a config value, in addition to the loaded config; repeatable
     --tuning=SETTINGS            Comma separated key=value settings; see below

@@ -71,8 +71,8 @@ def test_core_commands_win_over_plugins():
 def test_global_options_before_a_core_command_are_passed_after_it():
     core = mock.Mock(return_value=None)
     with mock.patch.object(cli, "spec_import", return_value=core):
-        _run(["--log-level", "DEBUG", "runner", "--message-socket=tcp://h:1"])
-    core.assert_called_once_with(["runner", "--message-socket=tcp://h:1", "--log-level", "DEBUG"])
+        _run(["--log-level", "DEBUG", "runner", "--out-socket=tcp://h:1"])
+    core.assert_called_once_with(["runner", "--out-socket=tcp://h:1", "--log-level", "DEBUG"])
 
 
 def test_core_command_exit_status():

@@ -63,8 +63,8 @@ def test_mite_stats_sends_everything_before_exiting(tmp_path, sig):
     proc = _mite(
         tmp_path,
         "stats",
-        f"--stats-in-socket=tcp://127.0.0.1:{stats_in}",
-        f"--stats-out-socket=tcp://127.0.0.1:{stats_out}",
+        f"--in-socket=tcp://127.0.0.1:{stats_in}",
+        f"--out-socket=tcp://127.0.0.1:{stats_out}",
         "--stats-processors=mite",
     )
     try:
@@ -93,7 +93,7 @@ def test_mite_exporter_exits(tmp_path, sig):
     proc = _mite(
         tmp_path,
         "exporter",
-        f"--stats-out-socket=tcp://127.0.0.1:{_free_port()}",
+        f"--in-socket=tcp://127.0.0.1:{_free_port()}",
         f"--stats-output=prometheus://127.0.0.1:{_free_port()}",
     )
     time.sleep(2)

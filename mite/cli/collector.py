@@ -6,14 +6,14 @@ Usage:
     mite collector [options]
 
 Options:
-    --collector-socket=SOCKET  A duplicator output to read messages from [default: tcp://127.0.0.1:14303]
+    --in-socket=SOCKET         A duplicator out socket, to read messages from; connects [default: tcp://127.0.0.1:14303]
     --collector-dir=DIRECTORY  Directory to write to [default: collector_data]
     --collector-roll=LINES     Messages per file [default: 100000]
     --collector-filter=SPEC    Function (module:attribute) given each message as raw msgpack bytes; only those it returns true for are kept
     --collector-use-json       Write JSON lines rather than msgpack
 
 Examples:
-    mite collector --collector-socket=tcp://127.0.0.1:14303 --collector-dir=/data/run1
+    mite collector --in-socket=tcp://duplicator:14303 --collector-dir=/data/run1
 """
 
 import asyncio
@@ -24,7 +24,7 @@ from .command import command
 
 
 def _collector_receiver(opts):
-    socket = opts["--collector-socket"]
+    socket = opts["--in-socket"]
     receiver = _msg_backend_module(opts).Receiver()
     receiver.connect(socket)
     return receiver

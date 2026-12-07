@@ -5,7 +5,7 @@ Usage:
     mite exporter [options] (--stats-output=URL)...
 
 Options:
-    --stats-out-socket=SOCKET  Socket to receive stats on [default: tcp://127.0.0.1:14305]
+    --in-socket=SOCKET         Socket mite stats sends stats to; binds [default: tcp://127.0.0.1:14305]
     --stats-output=URL         Where to send the stats; repeatable. prometheus://HOST:PORT serves them for
                                Prometheus to scrape; influxdb1://, influxdb2:// and influxdb3:// write to InfluxDB
                                (see docs/influxdb.md)
@@ -24,7 +24,7 @@ from .common import run_receiver_until_stopped
 
 
 def _create_exporter_receiver(opts):
-    socket = opts["--stats-out-socket"]
+    socket = opts["--in-socket"]
     receiver = _msg_backend_module(opts).Receiver()
     receiver.bind(socket)
     return receiver

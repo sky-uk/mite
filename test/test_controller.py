@@ -101,9 +101,9 @@ def test_controller_report():
         "--add-to-config": (),
         "--controller-socket": "tcp://127.0.0.1:14301",
         "--logging-webhook": None,
-        "--message-socket": "tcp://127.0.0.1:14302",
+        "--out-socket": "tcp://127.0.0.1:14302",
+        "--in-socket": "tcp://127.0.0.1:14302",
         "--debugging": None,
-        "OUT_SOCKET": (),
     }
     runner = Process(target=main_runner, args=(opts,))
     runner.start()

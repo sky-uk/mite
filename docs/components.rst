@@ -30,13 +30,19 @@ to each of N outgoing sockets.  It is usually the first component to
 start.  The controller and runners feed their logs into the duplicator
 and cannot run without it.  Only one duplicator can run at a time.
 
-To start the duplicator with one inbound socket (``--message-socket``)
-and two outbound sockets (the remaining arguments) for the stats and
-collector components, run the following.
+To start the duplicator with one in socket and two out sockets, for the
+stats and collector components, run the following.
 
 .. code-block:: sh
 
-   mite duplicator --message-socket=tcp://0.0.0.0:14302 tcp://127.0.0.1:14303 tcp://127.0.0.1:14304
+   mite duplicator --in-socket=tcp://0.0.0.0:14302 --out-socket=tcp://0.0.0.0:14303 --out-socket=tcp://0.0.0.0:14304
+
+Every component that passes messages on names its sockets the same way:
+``--in-socket`` for where its messages come from and ``--out-socket`` for
+where it sends them.  The duplicator and the exporter bind their sockets;
+every other component connects to one of theirs.  The controller and its
+runners also share ``--controller-socket``.  Each command's ``--help``
+gives its defaults.
 
 Stats
 -----

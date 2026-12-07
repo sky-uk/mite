@@ -64,11 +64,11 @@ test itself — useful when running distributed load tests (separate
 message bus rather than consumed in-process:
 
 ```bash
-mite exporter --stats-out-socket=tcp://0.0.0.0:14305 --stats-output=influxdb3://influx-a:8181/mite
+mite exporter --in-socket=tcp://0.0.0.0:14305 --stats-output=influxdb3://influx-a:8181/mite
 ```
 
-This binds a receiver to `--stats-out-socket` (the same socket `mite stats`
-publishes dumped stats to) and sends every received dump to each output. The
+This binds a receiver to `--in-socket` (the socket `mite stats` sends its
+stats to with `--out-socket`) and sends every received dump to each output. The
 same command can export to Prometheus too, by adding
 `--stats-output=prometheus://0.0.0.0:9301`.
 
