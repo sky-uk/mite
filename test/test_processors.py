@@ -199,3 +199,24 @@ def test_msg_output_leaves_the_message_for_other_processors(caplog):
     with caplog.at_level(logging.DEBUG):
         MsgOutput().process_message(message)
     assert message == {"type": "error", "time": 1.0, "stacktrace": "tb", "message": "m", "ex_type": "E"}
+
+
+@pytest.mark.parametrize("value, interval", [(None, None), ("", None), ("60", 60), ("0.5", 0.5)])
+def test_memory_tracing_interval(monkeypatch, value, interval):
+    from mite.cli import test as cli_test
+
+    if value is None:
+        monkeypatch.delenv("MITE_MEMORY_TRACING", raising=False)
+    else:
+        monkeypatch.setenv("MITE_MEMORY_TRACING", value)
+    assert cli_test._memory_tracing_interval() == interval
+
+
+@pytest.mark.parametrize("value", ["soon", "0", "-5"])
+def test_memory_tracing_needs_a_positive_number_of_seconds(monkeypatch, value):
+    from mite.cli import test as cli_test
+    from mite.cli.command import CommandError
+
+    monkeypatch.setenv("MITE_MEMORY_TRACING", value)
+    with pytest.raises(CommandError, match="MITE_MEMORY_TRACING must be a number of seconds"):
+        cli_test._memory_tracing_interval()

@@ -49,6 +49,7 @@ for the workflow, coding standards, and how to reach the maintainers.
    har
    volume-model
    config
+   environment
    benchmark
    design-deployment
    prometheus

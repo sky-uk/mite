@@ -3,6 +3,7 @@
 import asyncio
 import gc
 import logging
+import os
 import sys
 import time
 import tracemalloc
@@ -17,7 +18,7 @@ from ..stats import Aggregator
 from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
 from ..volume_model import oneshot_vm
-from .command import command
+from .command import CommandError, command
 from .common import (
     TUNING,
     _create_config_manager,
@@ -45,7 +46,6 @@ Test options:
                                    mite.collector:Collector or 'mite.recorder:Recorder("recorder_data")'.
                                    See mite receiver --help
     --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
-    --memory-tracing               Print memory allocation differences every 60 seconds
 """
 
 BENCHMARK_HELP = """\
@@ -67,6 +67,14 @@ Benchmark:
     See docs/benchmark.rst.
 """
 
+ENVIRONMENT_HELP = """\
+Environment variables:
+    MITE_CONF_name=value   Set the config value name (with the default --config)
+    MITE_MEMORY_TRACING=S  Every S seconds, print the lines of code whose memory use grew most
+    MITE_PROFILE=1         Use asyncio's own event loop rather than uvloop, for profilers
+    See docs/environment.md for all of them.
+"""
+
 SCENARIO_USAGE = f"""\
 Run a scenario on this machine, with its volume models, until they finish.
 To spread a scenario over several machines, use mite controller and mite runner.
@@ -79,6 +87,7 @@ Arguments:
 
 {TEST_OPTIONS}
 {BENCHMARK_HELP}
+{ENVIRONMENT_HELP}
 Examples:
     mite scenario test mite.example:scenario
 
@@ -112,6 +121,7 @@ Options:
 
 {TEST_OPTIONS}
 {BENCHMARK_HELP}
+{ENVIRONMENT_HELP}
 Examples:
     mite journey test mite.example:journey mite.example:datapool --benchmark='{{"p90": 400}}'
 
@@ -198,11 +208,29 @@ def print_diff(snapshot1, snapshot2):
             continue
         print(stat)
         printed += 1
-        if printed > 10:
+        if printed == 10:
             break
 
 
-async def mem_snapshot(initial_snapshot, interval=60):
+MEMORY_TRACING_ENV = "MITE_MEMORY_TRACING"
+
+
+def _memory_tracing_interval():
+    """Seconds between memory snapshots from MITE_MEMORY_TRACING; None if
+    it isn't set. See docs/environment.md."""
+    value = os.environ.get(MEMORY_TRACING_ENV)
+    if not value:
+        return None
+    try:
+        interval = float(value)
+    except ValueError:
+        interval = 0
+    if interval <= 0:
+        raise CommandError(f"{MEMORY_TRACING_ENV} must be a number of seconds, e.g. 60, got {value!r}")
+    return interval
+
+
+async def mem_snapshot(initial_snapshot, interval):
     last_snapshot = None
     snapshot = None
     while True:
@@ -228,6 +256,7 @@ def test_scenarios(test_name, opts, make_scenarios, config_manager):
     the sender passes the messages it's given to the processors, like the
     journeys' messages."""
     tuning = parse_tuning(opts["--tuning"], TUNING)
+    memory_tracing_interval = _memory_tracing_interval()
     receiver = DirectReciever()
     request_stats_output, processors = _setup_processors(receiver, opts)
     scenario_manager = _create_scenario_manager(tuning)
@@ -245,10 +274,10 @@ def test_scenarios(test_name, opts, make_scenarios, config_manager):
         loop.create_task(_create_runner(tuning, opts["--debugging"], transport, receiver.recieve).run()),
     ]
 
-    if opts["--memory-tracing"]:
+    if memory_tracing_interval:
         tracemalloc.start()
         initial_snapshot = tracemalloc.take_snapshot()
-        tasks.append(loop.create_task(mem_snapshot(initial_snapshot)))
+        tasks.append(loop.create_task(mem_snapshot(initial_snapshot, memory_tracing_interval)))
 
     loop.run_until_complete(asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED))
 
