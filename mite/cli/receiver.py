@@ -1,57 +1,55 @@
 """\
-Read messages from a socket and pass them to your own processors.
+Read messages from a duplicator and pass them to processors: to keep them
+(mite.collector:Collector), keep the test data journeys create
+(mite.recorder:Recorder), or do anything else with your own.
 
 Usage:
-    mite receiver [options] --in-socket=SOCKET [--processor=PROCESSOR]...
+    mite receiver [options] --in-socket=SOCKET (--processor=PROCESSOR)...
 
 Options:
     --in-socket=SOCKET     A duplicator out socket, to read messages from; connects
-    --processor=PROCESSOR  Class (module:attribute) with a process_message or process_raw_message method; repeatable
+    --processor=PROCESSOR  A processor, as a class or factory (module:attribute), optionally called with
+                           literal arguments: module:attribute(arg, key=value). Repeatable
+
+Processors:
+    A processor has a process_message(message) method, given each message as a
+    dict, and/or a process_raw_message(raw) method, given it as msgpack bytes;
+    close() is called, if it has one, when the receiver stops. mite has:
+
+    mite.collector:Collector(target_dir="collector_data", roll_after=100000, filter_fn=None, use_json=False)
+        Writes every message to rolling files, for mite cat. filter_fn is a
+        function (module:attribute) given each message's bytes; only those it
+        returns true for are written.
+
+    mite.recorder:Recorder(target_dir="recorder_data")
+        Appends the data of each data_created message to <name>.msgpack, and
+        deletes that file on purge_data, for datapools to read.
 
 Examples:
-    mite receiver --in-socket=tcp://duplicator:14303 --processor=my_tests.processors:SlowRequestLogger
+    # keep every message, and the test data journeys create
+    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.collector:Collector --processor='mite.recorder:Recorder("/data/recorder_data")'
+
+    # keep only some messages, as JSON
+    mite receiver --in-socket=tcp://duplicator:14303 --processor='mite.collector:Collector(filter_fn="my_tests.filters:errors_only", use_json=True)'
+
+    # your own processor
+    mite receiver --in-socket=tcp://duplicator:14303 --processor='my_tests.processors:SlowRequestLogger(threshold_ms=500)'
 """
 
-import asyncio
-import logging
-
-from ..utils import _msg_backend_module, spec_import
+from ..processors import add_processor, close_processors, load_processor
+from ..utils import _msg_backend_module
 from .command import command
+from .common import run_receiver_until_stopped
 
-logger = logging.getLogger(__name__)
 
-
-def generic_receiver(opts):
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
+@command(__doc__)
+def main(opts):
+    processors = [load_processor(text) for text in opts["--processor"]]
     receiver = _msg_backend_module(opts).Receiver()
     receiver.connect(opts["--in-socket"])
-
-    for processor_spec in opts['--processor']:
-        handler_class = spec_import(processor_spec)
-
-        try:
-            handler = handler_class()
-            process_message = getattr(handler, 'process_message', None)
-            process_raw_message = getattr(handler, 'process_raw_message', None)
-            assert process_message or process_raw_message
-            assert not process_message or callable(process_message)
-            assert not process_raw_message or callable(process_raw_message)
-        except (TypeError, AssertionError):
-            logger.error(f"Error with processor '{processor_spec}'")
-            logger.error(
-                "Processors must have one or both of 'process_message' and 'process_raw_message' methods"
-            )
-            return
-
-        if process_message:
-            receiver.add_listener(process_message)
-
-        if process_raw_message:
-            receiver.add_listener(process_raw_message)
-
-    loop.run_until_complete(receiver.run())
-
-
-main = command(__doc__)(generic_receiver)
+    for processor in processors:
+        add_processor(receiver, processor)
+    try:
+        run_receiver_until_stopped(receiver)
+    finally:
+        close_processors(processors)

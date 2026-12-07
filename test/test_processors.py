@@ -1,0 +1,150 @@
+"""Processors, and mite receiver, which passes messages to them."""
+
+import os
+import sys
+import types
+import unittest.mock as mock
+
+import pytest
+
+from mite.cli import receiver as cli_receiver
+from mite.collector import Collector
+from mite.processors import ProcessorError, add_processor, close_processors, load_processor, parse_processor
+from mite.recorder import Recorder
+
+
+@pytest.mark.parametrize(
+    "text, parsed",
+    [
+        ("mite.collector:Collector", ("mite.collector:Collector", (), {})),
+        ("mite.collector:Collector()", ("mite.collector:Collector", (), {})),
+        (
+            'mite.collector:Collector("data", roll_after=10, use_json=True, filter_fn=None)',
+            ("mite.collector:Collector", ("data",), {"roll_after": 10, "use_json": True, "filter_fn": None}),
+        ),
+        ("pkg.mod:make(sizes=[1, 2.5], labels={'a': 'b'})", ("pkg.mod:make", (), {"sizes": [1, 2.5], "labels": {"a": "b"}})),
+    ],
+)
+def test_parse_processor(text, parsed):
+    assert parse_processor(text) == parsed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "collector",
+        "mite.collector:Collector(",
+        "mite.collector:Collector(dir=os.getcwd())",  # not a literal: never evaluated
+        "mite.collector:Collector(*args)",
+        "mite.collector:Collector(**kwargs)",
+        "mite.collector:Collector(x=1) + 1",
+    ],
+)
+def test_parse_processor_rejects(text):
+    with pytest.raises(ProcessorError):
+        parse_processor(text)
+
+
+@pytest.fixture
+def plugin(monkeypatch):
+    module = types.ModuleType("fake_processors")
+
+    class Raw:
+        def __init__(self, prefix=b""):
+            self.prefix = prefix
+            self.seen = []
+
+        def process_raw_message(self, raw):
+            self.seen.append(self.prefix + raw)
+
+    class NotAProcessor:
+        pass
+
+    module.Raw = Raw
+    module.NotAProcessor = NotAProcessor
+    monkeypatch.setitem(sys.modules, "fake_processors", module)
+    return module
+
+
+def test_load_processor_calls_it_with_the_arguments(plugin):
+    processor = load_processor('fake_processors:Raw(prefix=b"x")')
+    assert isinstance(processor, plugin.Raw)
+    assert processor.prefix == b"x"
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("fake_processors:Nope", "can't import fake_processors:Nope"),
+        ("fake_processors:Raw(unknown=1)", "unexpected keyword argument 'unknown'"),
+        ("fake_processors:NotAProcessor", "neither a process_message nor a process_raw_message method"),
+    ],
+)
+def test_load_processor_errors(plugin, text, message):
+    with pytest.raises(ProcessorError, match=message):
+        load_processor(text)
+
+
+def test_add_processor_uses_whichever_methods_it_has():
+    receiver = mock.Mock()
+    both = mock.Mock(spec=["process_message", "process_raw_message"])
+    add_processor(receiver, both)
+    receiver.add_listener.assert_called_once_with(both.process_message)
+    receiver.add_raw_listener.assert_called_once_with(both.process_raw_message)
+
+    receiver = mock.Mock()
+    raw_only = mock.Mock(spec=["process_raw_message"])
+    add_processor(receiver, raw_only)
+    receiver.add_listener.assert_not_called()
+    receiver.add_raw_listener.assert_called_once_with(raw_only.process_raw_message)
+
+
+def test_close_processors_closes_those_that_can_and_carries_on_after_an_error():
+    failing = mock.Mock(spec=["close"])
+    failing.close.side_effect = RuntimeError("boom")
+    ok = mock.Mock(spec=["close"])
+    close_processors([failing, object(), ok])
+    ok.close.assert_called_once_with()
+
+
+def test_collector_filter_given_as_a_spec(tmp_path):
+    collector = load_processor(f'mite.collector:Collector("{tmp_path}", filter_fn="os.path:isabs")')
+    assert collector._filter_fn is os.path.isabs
+    collector.close()
+
+
+def test_recorder_defaults_to_recorder_data(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert Recorder()._target_dir == str(tmp_path / "recorder_data")
+
+
+def test_receiver_command_wires_processors_and_closes_them(tmp_path):
+    receiver = mock.Mock()
+    backend = mock.Mock()
+    backend.Receiver.return_value = receiver
+    argv = [
+        "receiver",
+        "--in-socket=tcp://duplicator:14303",
+        f'--processor=mite.collector:Collector("{tmp_path}", use_json=True)',
+        f'--processor=mite.recorder:Recorder("{tmp_path / "recorded"}")',
+    ]
+    with mock.patch.object(cli_receiver, "_msg_backend_module", return_value=backend), mock.patch.object(
+        cli_receiver, "run_receiver_until_stopped"
+    ) as run, mock.patch.object(cli_receiver, "close_processors") as close, mock.patch(
+        "mite.cli.command.configure_python_path"
+    ):
+        cli_receiver.main(argv)
+    receiver.connect.assert_called_once_with("tcp://duplicator:14303")
+    collector = receiver.add_raw_listener.call_args.args[0].__self__
+    recorder = receiver.add_listener.call_args.args[0].__self__
+    assert isinstance(collector, Collector) and collector._use_json
+    assert isinstance(recorder, Recorder)
+    run.assert_called_once_with(receiver)
+    assert close.call_args.args[0] == [collector, recorder]
+    collector.close()
+
+
+def test_receiver_command_bad_processor_is_a_one_line_error():
+    with mock.patch("mite.cli.command.configure_python_path"), pytest.raises(SystemExit) as exit_:
+        cli_receiver.main(["receiver", "--in-socket=tcp://h:1", "--processor=mite.collector:Collector(dir=x)"])
+    assert exit_.value.code.startswith("mite: --processor 'mite.collector:Collector(dir=x)': arguments must be literals")
