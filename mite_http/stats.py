@@ -97,7 +97,7 @@ _EXTENDED_SIZE_HISTOGRAMS = (
 
 def _generate_extended_stats():
     # Opt-in (registered in the mite_stats_opt_in group): enable by naming
-    # mite_http_extended in --stats-include-processors
+    # mite_http_extended in --stats-processors
     return tuple(
         Histogram(
             name=name,

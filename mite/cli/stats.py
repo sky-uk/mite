@@ -5,19 +5,22 @@ Usage:
     mite stats [options]
 
 Options:
-    --stats-in-socket=SOCKET               A duplicator output to read messages from [default: tcp://127.0.0.1:14304]
-    --stats-out-socket=SOCKET              The exporter's socket, to send stats to [default: tcp://127.0.0.1:14305]
-    --stats-include-processors=PROCESSORS  Stats processor names to include, comma separated
-    --stats-exclude-processors=PROCESSORS  Stats processor names to exclude, comma separated
+    --stats-in-socket=SOCKET      A duplicator output to read messages from [default: tcp://127.0.0.1:14304]
+    --stats-out-socket=SOCKET     The exporter's socket, to send stats to [default: tcp://127.0.0.1:14305]
+    --stats-processors=NAMES      The plugins whose stats to aggregate, comma separated. By default, every
+                                  installed plugin's, apart from opt-in ones
 
 Examples:
     mite stats --stats-in-socket=tcp://127.0.0.1:14304 --stats-out-socket=tcp://127.0.0.1:14305
+
+    # only mite's and mite_http's stats, including the opt-in extended HTTP stats
+    mite stats --stats-processors=mite,mite_http,mite_http_extended
 """
 
 from ..stats import Aggregator
 from ..utils import _msg_backend_module
 from .command import command
-from .common import run_receiver_until_stopped, stats_processor_filters
+from .common import run_receiver_until_stopped, stats_processors
 
 
 def _create_sender(opts):
@@ -37,8 +40,7 @@ def _create_receiver(opts):
 def stats(opts):
     receiver = _create_receiver(opts)
     agg_sender = _create_sender(opts)
-    include, exclude = stats_processor_filters(opts)
-    aggregator = Aggregator([agg_sender], include=include, exclude=exclude)
+    aggregator = Aggregator([agg_sender], include=stats_processors(opts))
     receiver.add_listener(aggregator.process)
     try:
         run_receiver_until_stopped(receiver)
