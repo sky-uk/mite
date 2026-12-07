@@ -2,7 +2,6 @@ import importlib.metadata
 import logging
 import statistics
 import time
-from collections import defaultdict
 
 from .benchmark import RUN, load_benchmark
 from .benchmark import percentile as percentile_of
@@ -15,10 +14,15 @@ BENCHMARK_REQUESTS_ENTRY_POINT_GROUP = "mite_benchmark_requests"
 
 
 class MsgOutput:
-    def __init__(self, opts):
+    """A processor that logs exceptions raised in journeys at WARNING, and
+    every other message at DEBUG."""
+
+    def __init__(self):
         self._logger = logging.getLogger("MSG")
 
     def process_message(self, msg):
+        # Other processors get the same dict, so take the fields from a copy
+        msg = dict(msg)
         stacktrace = msg.pop("stacktrace", None)
         if stacktrace and self._logger.isEnabledFor(logging.WARNING):
             message = msg.pop("message", None)
@@ -35,7 +39,10 @@ class MsgOutput:
 
 
 class DebugMessageOutput:
-    def __init__(self, opts):
+    """A processor that logs the text of debug_console_message messages,
+    which a journey can send with ctx.send("debug_console_message", text=...)."""
+
+    def __init__(self):
         self._logger = logging.getLogger("Debug Logger")
 
     def process_message(self, message):
@@ -139,22 +146,20 @@ def _within_stdev(samples):
 
 
 class GenericStatsOutput:
-    def __init__(self, opts, period=2):
+    """A processor that logs request stats every `period` seconds (unless
+    `hide_constant_logs`), and keeps them for the benchmark: see
+    mite.benchmark for `benchmark`, the --benchmark value."""
+
+    def __init__(self, benchmark=None, hide_constant_logs=False, period=2):
         self._period = period
-        # get the state of the journey_logging attribute from the
-        # opts dictionary
-        self._journey_logging = opts.get("--journey-logging", False)
-        if self._journey_logging is not False:
-            self._journey_logging = True
-        self._hide_constant_logs = opts.get("--hide-constant-logs")
+        self._hide_constant_logs = hide_constant_logs
         self._logger = logging.getLogger(f"{self.log_name} Stats")
         self._init_time = time.time()
         self._start_t = None
         self._scenarios_completed_time = 0
         self._global = _StatsBucket()
-        self._error_journeys = defaultdict(int)
         self._without_total_time = set()
-        self.benchmark = load_benchmark(opts.get("--benchmark"))
+        self.benchmark = load_benchmark(benchmark)
         # Only transactions in the benchmark are tracked, keyed by their full
         # (nested) name; they're reported even with no samples. Everything
         # else only counts towards the run's stats.
@@ -182,10 +187,6 @@ class GenericStatsOutput:
             self._logger.info(
                 f"Total> #Reqs:{recent.req_total} #Errs:{recent.error_total}"
             )
-        # only output journey logs if the --journey_logging switch is set
-        if self._journey_logging:
-            for journey, errors in self._error_journeys.items():
-                self._logger.info(f"Total errors for {journey} :{errors}")
         if not self._hide_constant_logs:
             self._logger.info(
                 f"Last {self._period} Secs> #Reqs:{recent.req_recent} #Errs:{recent.error_recent} "
@@ -246,8 +247,6 @@ class GenericStatsOutput:
         elif msg_type in ERRORS:
             for bucket in self._buckets_for(message):
                 bucket.add_error()
-            if self._journey_logging:
-                self._error_journeys[message.get("journey")] += 1
 
     def _ignore_without_total_time(self, msg_type):
         # A plugin may send a request message without a total_time when the
@@ -312,6 +311,6 @@ class RequestStatsOutput(GenericStatsOutput):
 
     log_name = "Request"
 
-    def __init__(self, opts, period=2):
-        super().__init__(opts, period)
+    def __init__(self, benchmark=None, hide_constant_logs=False, period=2):
+        super().__init__(benchmark, hide_constant_logs, period)
         self.message_types = load_benchmark_request_types()

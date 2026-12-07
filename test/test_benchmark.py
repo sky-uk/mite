@@ -219,7 +219,7 @@ MESSAGES = [_http(TXN_A, t) for t in A_TIMES] + [_http(TXN_B, t) for t in B_TIME
 
 
 def _rows(settings, messages=MESSAGES):
-    output = RequestStatsOutput({"--benchmark": json.dumps(settings)})
+    output = RequestStatsOutput(benchmark=json.dumps(settings))
     for message in messages:
         output.process_message(message)
     output.finalise()

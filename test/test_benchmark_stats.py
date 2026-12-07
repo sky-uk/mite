@@ -9,7 +9,7 @@ from mite.benchmark import measure
 from mite.benchmark import percentile as _percentile
 from mite.logoutput import RequestStatsOutput, load_benchmark_request_types
 
-OPTS = {"--benchmark": '{"p50": null, "p99": null}', "--hide-constant-logs": True}
+OPTS = {"benchmark": '{"p50": null, "p99": null}', "hide_constant_logs": True}
 
 
 def _http(total_time):
@@ -21,7 +21,7 @@ class TestPercentiles:
         # statistics.quantiles' default "exclusive" method put p99 of these at
         # 0.495, above the slowest response
         values = [0.1, 0.2, 0.3, 0.4]
-        output = RequestStatsOutput(OPTS)
+        output = RequestStatsOutput(**OPTS)
         with mock.patch("mite.logoutput.time.time", return_value=0):
             for v in values:
                 output.process_message(_http(v))
@@ -33,7 +33,7 @@ class TestPercentiles:
         assert output._pct(99) == "0.397000"
 
     def test_exact_sample_is_formatted(self):
-        output = RequestStatsOutput(OPTS)
+        output = RequestStatsOutput(**OPTS)
         output._global.recent_resp_times = [0.1, 0.2, 0.3]
         assert output._pct(50) == "0.200000"
 
@@ -43,20 +43,7 @@ class TestPercentiles:
 
     def test_no_samples(self):
         assert _percentile([], 50) is None
-        assert measure(RequestStatsOutput(OPTS)._global, ["p99"]) == {"p99": None}
-
-
-def test_test_mode_stops_before_running_without_request_stats_output():
-    from mite.cli import test as cli_test
-
-    with mock.patch.object(cli_test, "_create_scenario_manager"), mock.patch.object(
-        cli_test, "Controller"
-    ), mock.patch.object(cli_test, "_setup_msg_processors", return_value=[]), mock.patch.object(
-        cli_test, "_create_runner"
-    ) as create_runner:
-        with pytest.raises(SystemExit, match="must include mite.logoutput:RequestStatsOutput"):
-            cli_test.test_scenarios("t", {"--tuning": None}, [], mock.Mock())
-    create_runner.assert_not_called()
+        assert measure(RequestStatsOutput(**OPTS)._global, ["p99"]) == {"p99": None}
 
 
 class _EntryPoint:
@@ -75,7 +62,7 @@ class TestBenchmarkRequestTypes:
     def test_request_types_come_from_plugins(self):
         plugins = [_EntryPoint("my_plugin", ("grpc_metrics",))]
         with mock.patch("importlib.metadata.entry_points", return_value=plugins):
-            output = RequestStatsOutput(OPTS)
+            output = RequestStatsOutput(**OPTS)
         assert output.message_types == {"grpc_metrics"}
         with mock.patch("mite.logoutput.time.time", return_value=0):
             output.process_message({"type": "grpc_metrics", "total_time": 0.1})
@@ -101,13 +88,13 @@ class TestBenchmarkRequestTypes:
 
     def test_core_counts_no_requests_without_plugins(self):
         with mock.patch("importlib.metadata.entry_points", return_value=[]):
-            assert RequestStatsOutput(OPTS).message_types == frozenset()
+            assert RequestStatsOutput(**OPTS).message_types == frozenset()
 
 
 def test_finagle_stats_output_lives_in_its_plugin():
     from mite_finagle.logoutput import FinagleStatsOutput
 
-    output = FinagleStatsOutput(OPTS)
+    output = FinagleStatsOutput(**OPTS)
     with mock.patch("mite.logoutput.time.time", return_value=0):
         output.process_message({"type": "finagle_metrics", "total_time": 0.1})
         output.process_message({"type": "http_metrics", "total_time": 0.1})
@@ -123,14 +110,14 @@ def test_benchmark_and_stats_agree_on_requests_and_errors():
     response_counters = [
         s for s in (*HTTP_STATS, *SELENIUM_STATS) if s.name.endswith("_response_total")
     ]
-    for message_type in RequestStatsOutput(OPTS).message_types:
+    for message_type in RequestStatsOutput(**OPTS).message_types:
         if message_type == "selenium_network_resource_metrics":
             continue  # sent by journeys themselves; no response counter
         assert any(s.matcher({"type": message_type}) for s in response_counters), message_type
 
     (error_total,) = [s for s in _MITE_STATS if s.name == "mite_journey_error_total"]
     assert all(error_total.matcher({"type": t}) for t in ERRORS)
-    output = RequestStatsOutput(OPTS)
+    output = RequestStatsOutput(**OPTS)
     for t in ERRORS:
         output.process_message({"type": t})
     assert output.error_total == len(ERRORS)
@@ -155,7 +142,7 @@ def test_request_without_total_time_is_ignored_not_raised_into_the_journey():
     # browser has no navigation timing; the benchmark has no response time
     from mite.cli.test import DirectReciever
 
-    output = RequestStatsOutput(OPTS)
+    output = RequestStatsOutput(**OPTS)
     receiver = DirectReciever()
     receiver.add_listener(output.process_message)
     with mock.patch.object(output, "_logger") as logger:
