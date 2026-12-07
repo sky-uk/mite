@@ -165,6 +165,16 @@ omit the exclude one).
 The format of both argumentsʼ value is a comma-separated list without
 spaces: ``--stats-include-processors=processor1,processor2``
 
+``mite stats`` and ``mite influxdb init`` take both options.
+
+A processor whose plugin needs a package that isnʼt installed (because the
+pluginʼs extra wasnʼt installed, e.g. ``mite[playwright]``) is skipped. When
+loading every processor, that is logged at INFO in a single line, as itʼs
+expected on an install without that extra. If you name such a processor in
+``--stats-include-processors`` it is a warning instead, as you asked for
+stats you wonʼt get. A plugin that fails to import for any other reason
+always warns.
+
 Some processors are opt-in: they are skipped unless named in
 ``--stats-include-processors``, because they add series that most tests donʼt
 need. List them alongside the other processors you want:

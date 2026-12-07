@@ -8,6 +8,7 @@ from numbers import Number
 from typing import Any, Callable, ClassVar, Optional, Protocol, Sequence, Tuple, Type
 
 from . import message_types
+from .utils import log_missing_dependencies, missing_dependency
 
 
 logger = logging.getLogger(__name__)
@@ -267,11 +268,16 @@ def load_stats_entry_points(include=None, exclude=None):
     handle a failing source.
 
     Processors registered in the mite_stats_opt_in group are only loaded when
-    named in include."""
+    named in include.
+
+    A processor whose plugin needs a module that isn't installed (its
+    optional extra wasn't installed) is skipped. That's logged at INFO, in
+    one line, unless it was named in include, which warns."""
     entry_points = list(importlib.metadata.entry_points(group=STATS_ENTRY_POINT_GROUP))
     if include is not None:
         entry_points += importlib.metadata.entry_points(group=OPT_IN_STATS_ENTRY_POINT_GROUP)
     all_stats = []
+    missing = {}
     for entry_point in entry_points:
         name = entry_point.name
         if include is not None and name not in include:
@@ -295,12 +301,17 @@ def load_stats_entry_points(include=None, exclude=None):
                 )
             all_stats += stats
         except ImportError as e:
+            module = missing_dependency(e, entry_point)
+            if module is not None and include is None:
+                missing[name] = module
+                continue
             logger.warning(
                 f"Not aggregating metrics from {name}: its stats processor "
                 f"could not be loaded on this host: {e}"
             )
         except Exception as e:
             logger.error(f"Failed to load stats from entry point {name}: {e}")
+    log_missing_dependencies(logger, "stats", missing)
     return all_stats
 
 

@@ -481,3 +481,57 @@ class TestAggregatorSenders:
         with pytest.raises(RuntimeError, match="boom"):
             aggregator.close()
         working.close.assert_called_once()
+
+
+class _PluginEntryPoint:
+    """An entry point for a plugin package, whose load raises ``raises``."""
+
+    def __init__(self, name, value, raises=None, stats=()):
+        self.name = name
+        self.value = value
+        self._raises = raises
+        self._stats = list(stats)
+
+    def load(self):
+        if self._raises:
+            raise self._raises
+        return self._stats
+
+
+def _not_installed(module):
+    return ModuleNotFoundError(f"No module named '{module}'", name=module)
+
+
+class TestPluginsWithMissingDependencies:
+    def _plugins(self):
+        return [
+            _PluginEntryPoint("mite_grpc", "mite_grpc.stats:STATS", _not_installed("grpc")),
+            _PluginEntryPoint("mite_amqp", "mite_amqp.stats:STATS", _not_installed("aio_pika")),
+            _PluginEntryPoint("ok", "ok.stats:STATS", stats=[_counter("y")]),
+        ]
+
+    def test_are_skipped_with_one_info_line_when_loading_everything(self):
+        with mock.patch("importlib.metadata.entry_points", side_effect=_groups(self._plugins())), mock.patch(
+            "mite.stats.logger"
+        ) as logger:
+            stats = load_stats_entry_points()
+        assert [s.name for s in stats] == ["y"]
+        logger.warning.assert_not_called()
+        (message,) = [c.args[0] for c in logger.info.call_args_list if "dependencies" in c.args[0]]
+        assert "mite_amqp (needs aio_pika), mite_grpc (needs grpc)" in message
+
+    def test_warn_when_named_in_include(self):
+        with mock.patch("importlib.metadata.entry_points", side_effect=_groups(self._plugins())), mock.patch(
+            "mite.stats.logger"
+        ) as logger:
+            load_stats_entry_points(include=["mite_grpc", "ok"])
+        logger.warning.assert_called_once()
+        assert "mite_grpc" in logger.warning.call_args[0][0]
+
+    def test_a_plugin_missing_its_own_module_is_broken_and_warns(self):
+        broken = _PluginEntryPoint("mite_grpc", "mite_grpc.stats:STATS", _not_installed("mite_grpc.stats"))
+        with mock.patch("importlib.metadata.entry_points", side_effect=_groups([broken])), mock.patch(
+            "mite.stats.logger"
+        ) as logger:
+            load_stats_entry_points()
+        logger.warning.assert_called_once()

@@ -4,6 +4,8 @@ from mite.exceptions import InfluxConfigError
 from mite.stats import load_stats_entry_points
 from mite.stats_outputs import OutputURL
 
+from .common import stats_processor_filters
+
 logger = logging.getLogger(__name__)
 
 
@@ -13,7 +15,8 @@ def influxdb_init(opts):
     # cost just to register this one subcommand.
     from mite.stats_outputs.influxdb import InfluxdbWriter, influxdb_backend, influxdb_init_points
 
-    all_stats = load_stats_entry_points()
+    include, exclude = stats_processor_filters(opts)
+    all_stats = load_stats_entry_points(include=include, exclude=exclude)
     # An empty dump per stat gives each one's type and labels, so the points
     # use the same schema as real data (including custom stat types)
     dumps = [stat.aggregation_class(stat).dump() for stat in all_stats]

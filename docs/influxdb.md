@@ -79,7 +79,9 @@ mite influxdb init influxdb3://influx-a:8181/mite influxdb1://influx-b:8086/mite
 ```
 
 Takes the same URLs as `--stats-output`, and writes a zero-valued point for
-every registered `mite_stats` entry point stat
+every registered `mite_stats` entry point stat (or only those named in
+`--stats-include-processors`, less any in `--stats-exclude-processors`, as for
+`mite stats`)
 (see [pyproject.toml](https://github.com/sky-uk/mite/blob/master/pyproject.toml)
 `[project.entry-points.mite_stats]`) to each one, so
 dashboards and alerts have a baseline series to chart against before the first

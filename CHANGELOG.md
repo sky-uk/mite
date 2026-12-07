@@ -141,6 +141,8 @@ and a core that no longer imports or names any plugin.
   `--stats-include-processors`; `mite_http_extended` moves there) and
   `mite_commands` (new `mite` commands, listed by `mite --help`).
 - Custom stat types: subclass `Stat` and `StatAggregation`.
+- `mite influxdb init` takes `--stats-include-processors` and
+  `--stats-exclude-processors`, to initialise only the stats a test uses.
 - `mite.otel.traced_journey`, for plugins' traced journey decorators.
   `mite.otel` also exports `trace_journey` and `trace_transaction`, as the
   docs already showed.
@@ -155,6 +157,11 @@ and a core that no longer imports or names any plugin.
   first seen after the first dump used to print as `1.0`).
 - A bad `--stats-output`, or one whose plugin can't be imported, is a
   one-line `mite: ...` error rather than a traceback.
+- Plugins whose optional dependencies aren't installed (e.g. `mite_playwright`
+  without `mite[playwright]`) are skipped with a single INFO line, instead of
+  a warning per plugin on every stats load and every `mite ... test` run.
+  Naming one in `--stats-include-processors` still warns, as does a plugin
+  that fails to import for another reason.
 
 ##### Fixed
 

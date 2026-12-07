@@ -7,7 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .message_types import ERRORS
-from .utils import spec_import
+from .utils import log_missing_dependencies, missing_dependency, spec_import
 
 logger = logging.getLogger(__name__)
 
@@ -485,17 +485,23 @@ def load_benchmark_request_types():
     """Message types the benchmark counts as requests: those plugins register
     through the ``mite_benchmark_requests`` entry point group (each a
     collection of message type names, whose messages have a ``total_time``).
-    A plugin that can't be imported on this host is skipped with a warning, as
-    for ``mite_stats``."""
+    A plugin whose dependencies aren't installed is skipped, logged at INFO;
+    one that fails to import for another reason is skipped with a warning."""
     types = set()
+    missing = {}
     for entry_point in importlib.metadata.entry_points(group=BENCHMARK_REQUESTS_ENTRY_POINT_GROUP):
         try:
             types.update(entry_point.load())
         except ImportError as e:
+            module = missing_dependency(e, entry_point)
+            if module is not None:
+                missing[entry_point.name] = module
+                continue
             logger.warning(
                 f"Not counting {entry_point.name} messages as benchmark requests: "
                 f"it could not be loaded on this host: {e}"
             )
+    log_missing_dependencies(logger, "benchmark request types", missing)
     return frozenset(types)
 
 

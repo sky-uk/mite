@@ -103,3 +103,20 @@ def test_influxdb_init_includes_custom_stat_types():
     assert (point.measurement, point.tags, point.fields) == (
         "mite_peak", {"test": "__init__"}, {"value": 0.0},
     )
+
+
+def test_influxdb_init_only_the_named_processors():
+    future = MagicMock()
+    future.result.return_value = None
+    writer_instance = MagicMock()
+    writer_instance.write_points.return_value = future
+    opts = {
+        "URL": ["influxdb3://h/db"],
+        "--stats-include-processors": "mite,mite_http",
+        "--stats-exclude-processors": None,
+    }
+    with patch("mite.cli.influxdb.load_stats_entry_points", return_value=[]) as load, patch(
+        "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
+    ), patch("mite.stats_outputs.influxdb.influxdb_backend"):
+        assert influxdb_init(opts) == 0
+    load.assert_called_once_with(include=["mite", "mite_http"], exclude=None)

@@ -132,3 +132,17 @@ def test_benchmark_and_stats_agree_on_requests_and_errors():
     for t in ERRORS:
         output.process_message({"type": t})
     assert output.error_total == len(ERRORS)
+
+
+def test_plugin_whose_dependencies_are_not_installed_is_skipped_quietly():
+    plugins = [
+        _EntryPoint("mite_selenium", raises=ModuleNotFoundError("No module named 'selenium'", name="selenium")),
+        _EntryPoint("ok", ("grpc_metrics",)),
+    ]
+    plugins[0].value = "mite_selenium.message_types:BENCHMARK_REQUESTS"
+    with mock.patch("importlib.metadata.entry_points", return_value=plugins), mock.patch(
+        "mite.logoutput.logger"
+    ) as logger:
+        assert load_benchmark_request_types() == {"grpc_metrics"}
+    logger.warning.assert_not_called()
+    assert "mite_selenium (needs selenium)" in logger.info.call_args[0][0]
