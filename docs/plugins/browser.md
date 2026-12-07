@@ -97,6 +97,12 @@ processor. Every request it makes goes through `ctx.http`, so the metrics
 that show up are `mite_http`'s (see {doc}`http`), not anything
 browser-specific.
 
+## Converting a HAR file to a journey
+
+`mite_browser` adds the `mite har` command, which converts a recording saved
+from a browser's developer tools into a `mite_browser` journey and scenario.
+See {doc}`../har`.
+
 ## See also
 
 - {doc}`http` the HTTP integration `mite_browser` is built on

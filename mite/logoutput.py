@@ -1,3 +1,4 @@
+import importlib.metadata
 import logging
 import math
 import statistics
@@ -5,7 +6,12 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from .utils import spec_import
+from .message_types import ERRORS
+from .utils import log_missing_dependencies, missing_dependency, spec_import
+
+logger = logging.getLogger(__name__)
+
+BENCHMARK_REQUESTS_ENTRY_POINT_GROUP = "mite_benchmark_requests"
 
 
 class MsgOutput:
@@ -158,6 +164,23 @@ def load_benchmark_percentiles(value):
     return run_spec, transaction_specs
 
 
+def _percentile(sorted_values, percentile):
+    """The percentile of already-sorted values, interpolating linearly between
+    the two nearest samples, so the result is always within the observed
+    range. None without samples."""
+    if not sorted_values:
+        return None
+    assert 0 <= percentile <= 100
+    index = (percentile / 100) * (len(sorted_values) - 1)
+    fraction, index = math.modf(index)
+    index = int(index)
+    if fraction == 0:
+        return sorted_values[index]
+    a = sorted_values[index]
+    b = sorted_values[index + 1]
+    return a + (b - a) * fraction
+
+
 class _StatsBucket:
     """Response time and throughput samples for a run, or one transaction of a run."""
 
@@ -198,8 +221,8 @@ class _StatsBucket:
         """Return [(percentile, threshold, value_or_None), ...]."""
         if len(self.resp_times) < 2:
             return [(p, t, None) for p, t in pct_thresholds]
-        quantiles = statistics.quantiles(self.resp_times, n=100)
-        return [(p, t, quantiles[p - 1]) for p, t in pct_thresholds]
+        resp_times = sorted(self.resp_times)
+        return [(p, t, _percentile(resp_times, p)) for p, t in pct_thresholds]
 
     @property
     def resp_time_mean(self):
@@ -275,6 +298,7 @@ class GenericStatsOutput:
         self._scenarios_completed_time = 0
         self._global = _StatsBucket()
         self._error_journeys = defaultdict(int)
+        self._without_total_time = set()
         # TODO: decide whether a transaction's percentiles should stand alone
         # (current behaviour) or be merged over the "*" percentiles.
         self._run_spec, self._transaction_specs = load_benchmark_percentiles(
@@ -290,27 +314,12 @@ class GenericStatsOutput:
         }
 
     def _pct(self, percentile):
-        """Percentile calculation with linear interpolation.
-
-        If the samples have an exact split at `percentile`, return that single
-        value; otherwise interpolate the nearest two values.
+        """Formatted percentile of the current period's response times.
 
         Requires that the recent response times are sorted.
-
         """
-        samples = self._global.recent_resp_times
-        if not samples:
-            return "None"
-        assert 0 <= percentile <= 100
-        index = (percentile / 100) * (len(samples) - 1)
-        fractional_index, index = math.modf(index)
-        index = int(index)
-        if fractional_index == 0:
-            return f"{samples[index]:.6f}"
-        a = samples[index]
-        b = samples[index + 1]
-        interpolated_amount = (b - a) * fractional_index
-        return f"{a + interpolated_amount:.6f}"
+        value = _percentile(self._global.recent_resp_times, percentile)
+        return "None" if value is None else f"{value:.6f}"
 
     @property
     def error_total(self):
@@ -379,13 +388,27 @@ class GenericStatsOutput:
         if self._start_t + self._period < t:
             self._end_period(t)
         if msg_type in self.message_types:
+            total_time = message.get("total_time")
+            if total_time is None:
+                self._ignore_without_total_time(msg_type)
+                return
             for bucket in self._buckets_for(message):
-                bucket.add_response(message["total_time"], message.get("download_size", 0))
-        elif msg_type in ("error", "exception"):
+                bucket.add_response(total_time, message.get("download_size", 0))
+        elif msg_type in ERRORS:
             for bucket in self._buckets_for(message):
                 bucket.add_error()
             if self._journey_logging:
                 self._error_journeys[message.get("journey")] += 1
+
+    def _ignore_without_total_time(self, msg_type):
+        # A plugin may send a request message without a total_time when the
+        # timings it needs aren't available. It isn't counted, rather than
+        # raising into the journey that sent it.
+        if msg_type not in self._without_total_time:
+            self._without_total_time.add(msg_type)
+            self._logger.debug(
+                f"Not counting {msg_type} messages without a total_time as requests"
+            )
 
     @property
     def transaction_stats(self):
@@ -473,15 +496,36 @@ class GenericStatsOutput:
         return self._global.req_sec_within_stdev or 0
 
 
-class HttpStatsOutput(GenericStatsOutput):
-    message_types = {
-        "http_metrics",
-        "selenium_page_load_metrics",
-        "selenium_network_resource_metrics",
-    }
-    log_name = "Http"
+def load_benchmark_request_types():
+    """Message types the benchmark counts as requests: those plugins register
+    through the ``mite_benchmark_requests`` entry point group (each a
+    collection of message type names, whose messages have a ``total_time``).
+    A plugin whose dependencies aren't installed is skipped, logged at INFO;
+    one that fails to import for another reason is skipped with a warning."""
+    types = set()
+    missing = {}
+    for entry_point in importlib.metadata.entry_points(group=BENCHMARK_REQUESTS_ENTRY_POINT_GROUP):
+        try:
+            types.update(entry_point.load())
+        except ImportError as e:
+            module = missing_dependency(e, entry_point)
+            if module is not None:
+                missing[entry_point.name] = module
+                continue
+            logger.warning(
+                f"Not counting {entry_point.name} messages as benchmark requests: "
+                f"it could not be loaded on this host: {e}"
+            )
+    log_missing_dependencies(logger, "benchmark request types", missing)
+    return frozenset(types)
 
 
-class FinagleStatsOutput(GenericStatsOutput):
-    message_types = {"finagle_metrics"}
-    log_name = "Finagle"
+class RequestStatsOutput(GenericStatsOutput):
+    """Benchmark statistics for the message types plugins register as
+    requests (see :func:`load_benchmark_request_types`)."""
+
+    log_name = "Request"
+
+    def __init__(self, opts, period=2):
+        super().__init__(opts, period)
+        self.message_types = load_benchmark_request_types()

@@ -73,38 +73,21 @@ async def trace_transaction(transaction_name: str, **attributes):
             raise
 
 
-def mite_http_traced(func):
+def traced_journey(journey_func, journey_type):
+    """Run ``journey_func`` in a ``journey.<name>`` span, for plugins' traced
+    journey decorators.
+
+    While it runs, transactions get spans, and code the plugin has patched
+    can check :func:`is_in_traced_journey` to add spans of its own.
+    ``journey_func`` is usually the journey already wrapped by the plugin's
+    own decorator, which should keep the journey's name (functools.wraps).
     """
-    Decorator for mite HTTP journeys with OpenTelemetry tracing.
+    ensure_context_tracing()
 
-    Combines @mite_http functionality with automatic journey span creation.
-    Falls back to plain @mite_http behavior when tracing is disabled.
-
-    Usage:
-        from mite.otel import mite_http_traced
-
-        @mite_http_traced
-        async def my_journey(ctx):
-            async with ctx.transaction("My Transaction"):
-                await ctx.http.get("https://example.com")
-    """
-    # Import mite_http's SessionPool here to avoid import order issues
-    from mite_http import SessionPool
-
-    # If tracing is not enabled, just apply the standard mite_http decorator
-    if not is_tracing_enabled():
-        return SessionPool.decorator(func)
-
-    # Trigger lazy patching on first use
-    _ensure_patching_applied()
-
-    # Apply the mite_http decorator first
-    wrapped_func = SessionPool.decorator(func)
-
-    @functools.wraps(func)
+    @functools.wraps(journey_func)
     async def tracing_wrapper(*args, **kwargs):
         tracer = get_tracer()
-        journey_name = func.__name__
+        journey_name = journey_func.__name__
         span_kind = _get_span_kind_internal()
         span_name = f"journey.{journey_name}"
 
@@ -114,14 +97,14 @@ def mite_http_traced(func):
             with _start_span(tracer, span_name, span_kind) as span:
                 if span:
                     span.set_attribute("mite.journey.name", journey_name)
-                    span.set_attribute("mite.journey.type", "http")
+                    span.set_attribute("mite.journey.type", journey_type)
 
                     # Add any context info available
                     if args and hasattr(args[0], "__class__"):
                         span.set_attribute("mite.context.type", args[0].__class__.__name__)
 
                 try:
-                    return await wrapped_func(*args, **kwargs)
+                    return await journey_func(*args, **kwargs)
                 except Exception as exc:
                     handle_span_error(span, exc)
                     raise
@@ -132,14 +115,12 @@ def mite_http_traced(func):
     return tracing_wrapper
 
 
-def _ensure_patching_applied():
-    """Ensure lazy patching has been applied (thread-safe, idempotent)"""
-    from .acurl_integration import patch_acurl_session
+def ensure_context_tracing():
+    """Patch mite's transactions to create spans in traced journeys
+    (thread-safe, idempotent)."""
     from .context_integration import patch_context_transaction
 
     with _patching_lock:
-        # Patches check their own _patched flags internally
-        patch_acurl_session()
         patch_context_transaction()
 
 

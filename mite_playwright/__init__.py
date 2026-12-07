@@ -6,6 +6,12 @@ from functools import wraps
 
 from playwright.async_api import async_playwright
 
+from .message_types import (
+    PLAYWRIGHT_ERROR,
+    PLAYWRIGHT_PAGE_LOAD_METRICS,
+    PLAYWRIGHT_PAINT_METRICS,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,7 +53,7 @@ class PlaywrightWrapper:
                 return result
             except Exception as e:
                 self._context.send(
-                    "playwright_error", method=method.__name__, error=str(e)
+                    PLAYWRIGHT_ERROR, method=method.__name__, error=str(e)
                 )
                 raise
 
@@ -102,7 +108,7 @@ async def collect_metrics(response, context):
         content_length = response.headers.get("content-length", "0")
         metrics["response_size"] = int(content_length) if content_length.isdigit() else 0
 
-        context.send("playwright_page_load_metrics", **metrics)
+        context.send(PLAYWRIGHT_PAGE_LOAD_METRICS, **metrics)
 
         # Paint metrics if page available
         if hasattr(response, "frame") and hasattr(response.frame, "page"):
@@ -142,7 +148,7 @@ async def collect_metrics(response, context):
             )
 
             if paint_data:
-                context.send("playwright_paint_metrics", **paint_data)
+                context.send(PLAYWRIGHT_PAINT_METRICS, **paint_data)
 
     except Exception as e:
         logger.warning(f"Metrics collection failed: {e}")

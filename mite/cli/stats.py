@@ -1,7 +1,6 @@
-import asyncio
-
-from ..stats import Stats
+from ..stats import Aggregator
 from ..utils import _msg_backend_module
+from .common import run_receiver_until_stopped, stats_processor_filters
 
 
 def _create_sender(opts):
@@ -21,14 +20,10 @@ def _create_receiver(opts):
 def stats(opts):
     receiver = _create_receiver(opts)
     agg_sender = _create_sender(opts)
-    include = opts["--stats-include-processors"]
-    if include is not None:
-        include = include.split(",")
-    exclude = opts["--stats-exclude-processors"]
-    if exclude is not None:
-        exclude = exclude.split(",")
-    stats = Stats(sender=agg_sender.send, include=include, exclude=exclude)
-    receiver.add_listener(stats.process)
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    loop.run_until_complete(receiver.run())
+    include, exclude = stats_processor_filters(opts)
+    aggregator = Aggregator([agg_sender], include=include, exclude=exclude)
+    receiver.add_listener(aggregator.process)
+    try:
+        run_receiver_until_stopped(receiver)
+    finally:
+        aggregator.close()

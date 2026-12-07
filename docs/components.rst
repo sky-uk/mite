@@ -125,7 +125,7 @@ dispatch incoming messages to them.
     from uuid import uuid4
 
     from mite import collector
-    from mite.cli import stats
+    from mite.stats import Aggregator
     from mite.zmq import Sender
 
 
@@ -133,7 +133,7 @@ dispatch incoming messages to them.
         def __init__(self):
             sender = Sender()
             sender.bind("tcp://127.0.0.1:14310")
-            self.stats = stats.Stats(sender=sender.send)
+            self.stats = Aggregator([sender])
 
         def process_message(self, message):
             return self.stats.process(message)
@@ -149,35 +149,58 @@ dispatch incoming messages to them.
         def process_message(self, message):
             print(message)
 
-Prometheus Exporter
--------------------
+Plugin commands
+---------------
 
-The prometheus exporter provides a http metrics endpoint for the
-:ref:`prometheus <prometheus-doc>` time series database to scrape,
-pulling metrics from the stats components.  In our case, the stats
-components will output on its default socket and the exporter is
-configured to read from there by default.
+Plugins can add their own ``mite`` commands through the ``mite_commands``
+entry point group, without changing mite. Each entry point names a function
+called with the command line from the command name onwards; the global
+``[options]`` before the command name apply as usual. ``mite --help`` lists
+the commands installed plugins add. For example, ``mite_browser`` adds
+``mite har``:
+
+.. code-block:: toml
+
+   [project.entry-points.mite_commands]
+   har = "mite_browser.har_to_mite:main"
+
+See :doc:`plugins/writing` for how to write one.
+
+Exporter
+--------
+
+The exporter binds to the socket the stats components publish their dumps
+on, combines the dumps from every stats component, and sends them to one or
+more stats outputs. Each output is a URL given with ``--stats-output=URL``;
+repeat it for several outputs:
+
+* ``prometheus://HOST:PORT`` serves an http ``/metrics`` endpoint for the
+  :ref:`prometheus <prometheus-doc>` time series database to scrape
+  (default ``127.0.0.1:9301``).
+* ``influxdb1://``, ``influxdb2://`` and ``influxdb3://`` push the stats to
+  InfluxDB; give one URL per server. See :doc:`influxdb`.
 
 .. code-block:: sh
 
-   mite prometheus_exporter
+   mite exporter --stats-output=prometheus://0.0.0.0:9301
+   mite exporter --stats-output=prometheus://0.0.0.0:9301 \
+       --stats-output=influxdb3://influx-a:8181/mite \
+       --stats-output=influxdb2://influx-b:8086/my_org/mite?token_env=INFLUX_B_TOKEN
 
+Credentials never go in the URL; outputs read them from environment
+variables, named by parameters such as ``token_env``.
+
+The same ``--stats-output`` option on ``mite scenario test`` and
+``mite journey test`` sends stats straight from the test process, without
+separate stats and exporter components.
+
+Further outputs can be added by plugins through the ``mite_stats_outputs``
+entry point group, named after the URL scheme they handle. Each entry point
+is a factory, called with the parsed URL (``mite.stats_outputs.OutputURL``)
+and the command line options, that returns an object with ``send(dump)`` and
+``close()`` methods. See :doc:`plugins/writing`.
 
 .. _prometheus: https://prometheus.io/
-
-InfluxDB Exporter
------------------
-
-The InfluxDB exporter fills the same role for InfluxDB, but pushes
-rather than waiting to be scraped.  It binds to the socket the stats
-component publishes its dumps on, converts each dump into InfluxDB
-points, and writes them out, independently of any test process.  See
-:doc:`influxdb` for configuration and the alternative of writing to
-InfluxDB from within the test run itself.
-
-.. code-block:: sh
-
-   mite influxdb_exporter --stats-out-socket=tcp://0.0.0.0:14305
 
 Runners
 -------

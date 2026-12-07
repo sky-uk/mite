@@ -7,25 +7,13 @@ import traceback
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from itertools import count
-from pathlib import PurePath
 
+from . import message_types
 from .exceptions import MiteError
 
 logger = logging.getLogger(__name__)
 
 active_transaction = ContextVar("active_transaction")
-
-_HERE = PurePath(__file__).parent
-_MITE_HTTP = _HERE.parent / "mite_http"
-# FIXME: if the mite_http module was installed at mite.http, then we could
-# omit this hack, and just use the (single) directory of the mite library for
-# the checks.  But that would require a change in the way we package mite,
-# which we might or might not ultimately want.  See also:
-# https://setuptools.readthedocs.io/en/latest/setuptools.html#declaring-extras-optional-features-with-their-own-dependencies
-# Further FIXME: add the other built-in mite modules to the list of paths to
-# exclude
-_MITE_LIB_PATHS = {str(p) for p in (_HERE, _MITE_HTTP)}
-
 
 def _tb_format_location(tb):
     try:
@@ -89,9 +77,9 @@ class Context:
                 raise
 
             if isinstance(e, MiteError):
-                self._send_exception("error", e, include_fields=True)
+                self._send_exception(message_types.ERROR, e, include_fields=True)
             else:
-                self._send_exception("exception", e, include_stacktrace=True)
+                self._send_exception(message_types.EXCEPTION, e, include_stacktrace=True)
             if self._debug:  # pragma: no cover
                 postmortem = os.environ.get("PYTHONPOSTMORTEM", "pdb.post_mortem")
                 # Implementation borrowed from PEP 553

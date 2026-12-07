@@ -15,6 +15,7 @@ from .compat import (
     to_curl,
 )
 from .config import ENGINE_OPTIONS, SESSION_OPTIONS, json_dumps, json_loads, options_from_config
+from .message_types import HTTP_METRICS
 
 __all__ = [
     "AcurlError",
@@ -135,7 +136,7 @@ class SessionPool:
                 )
 
             context.send(
-                "http_metrics",
+                HTTP_METRICS,
                 start_time=r.start_time,
                 effective_url=r.url,
                 response_code=r.status_code,

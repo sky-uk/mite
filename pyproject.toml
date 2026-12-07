@@ -28,9 +28,7 @@ classifiers = [
 dependencies = [
     "docopt>=0.6",
     "flask>=3.0",
-    "jinja2>=3.1",
     "msgpack>=1.0",
-    "packaging>=22",
     "prettytable>=3.10",
     "pyzmq>=26.0",
     "ujson>=5.10",
@@ -56,9 +54,6 @@ otel = [
     "opentelemetry-exporter-otlp-proto-http>=1.20.0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.20.0",
     "opentelemetry-exporter-zipkin>=1.20.0",
-    # mite/otel/acurl_integration.py and mite/otel/instrumentation.py both
-    # import mite_http; this worked only while httpperf was a core dependency.
-    "mite[http]",
 ]
 influxdb = [
     "influxdb3-python",
@@ -96,7 +91,7 @@ s3            = ["boto3>=1.35"]
 db            = ["sqlalchemy>=2.0"]
 websocket     = ["websockets>=13"]
 http          = ["httpperf==1.0rc10"]
-browser       = ["bs4>=0.0.2", "mite[http]"]
+browser       = ["bs4>=0.0.2", "jinja2>=3.1", "mite[http]"]
 nanomsg       = ["nanomsg>=1.0"]
 all = ["mite[kafka,amqp,finagle,selenium,selenium_wire,s3,db,websocket,http,browser,nanomsg]"]
 
@@ -113,10 +108,26 @@ mite = "mite.__main__:main"
 mite = "mite.stats:_MITE_STATS"
 mite_finagle = "mite_finagle.stats:STATS"
 mite_http = "mite_http.stats:STATS"
-mite_http_extended = "mite_http.stats:EXTENDED_HTTP_STATS"
 mite_selenium = "mite_selenium.stats:STATS"
 mite_kafka = "mite_kafka.stats:_KAFKA_STATS"
 mite_playwright = "mite_playwright.stats:STATS"
+
+[project.entry-points.mite_stats_opt_in]
+mite_http_extended = "mite_http.stats:EXTENDED_HTTP_STATS"
+
+[project.entry-points.mite_benchmark_requests]
+mite_http = "mite_http.message_types:BENCHMARK_REQUESTS"
+mite_selenium = "mite_selenium.message_types:BENCHMARK_REQUESTS"
+mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
+
+[project.entry-points.mite_commands]
+har = "mite_browser.har_to_mite:main"
+
+[project.entry-points.mite_stats_outputs]
+influxdb1 = "mite.stats_outputs.influxdb:influxdb_output"
+influxdb2 = "mite.stats_outputs.influxdb:influxdb_output"
+influxdb3 = "mite.stats_outputs.influxdb:influxdb_output"
+prometheus = "mite.stats_outputs.prometheus:prometheus_output"
 
 
 # Hatch configuration ##############################################

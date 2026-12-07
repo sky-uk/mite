@@ -4,6 +4,9 @@ You can turn a journey you click through in Chrome into a mite test
 without writing Python. You record the journey, convert it with
 `mite har`, set any credentials, and run it.
 
+`mite har` comes with the `mite_browser` plugin, so it needs the `browser`
+extra: `pip install mite[browser]`.
+
 ## 1. Record
 
 1. Open Chrome DevTools (F12) and select the **Network** tab.

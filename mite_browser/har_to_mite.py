@@ -1,8 +1,13 @@
-"""Convert a browser HAR recording into a runnable mite journey and scenario."""
+"""Convert a browser HAR recording into a runnable mite journey and scenario.
+
+Run as ``mite har``, registered through the ``mite_commands`` entry point
+group; see docs/har.md.
+"""
 
 import json
 import logging
 import re
+import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -518,3 +523,43 @@ def har_convert_to_mite(
     with open(converted_file_name, "w") as nf:
         nf.write(source)
     return requests
+
+
+USAGE = """\
+Convert a browser HAR recording into a mite journey and scenario.
+
+Usage:
+    mite har HAR_FILE_PATH CONVERTED_FILE_PATH [--host=HOST]... [--include-static] [--sleep-time=SLEEP]
+
+Arguments:
+    HAR_FILE_PATH        Path for the har file to convert into a mite journey
+    CONVERTED_FILE_PATH  Path to write the converted mite script to
+
+Options:
+    --host=HOST          Host to keep (repeatable, globs like *.example.com allowed)
+    --include-static     Keep static assets and CORS preflights
+    --sleep-time=SLEEP   Seconds between request starts; 0 uses the recorded gaps [default: 1]
+"""
+
+
+def main(argv):
+    """``mite har``: ``argv`` is the command line from ``har`` onwards."""
+    import docopt
+
+    opts = docopt.docopt(USAGE, argv=argv)
+    try:
+        float(opts["--sleep-time"])
+    except ValueError:
+        raise docopt.DocoptExit(f"--sleep-time must be a number of seconds\n\n{USAGE}")
+    try:
+        requests = har_convert_to_mite(
+            opts["HAR_FILE_PATH"],
+            opts["CONVERTED_FILE_PATH"],
+            opts["--sleep-time"],
+            hosts=opts["--host"],
+            include_static=opts["--include-static"],
+        )
+    except HarConversionError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"Wrote {len(requests)} requests to {opts['CONVERTED_FILE_PATH']}")

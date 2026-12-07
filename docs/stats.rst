@@ -3,16 +3,18 @@ Customizing miteʼs stats
 ========================
 
 There are two components of the mite pipeline that are concerned with
-the reporting of test data: the stats component and the prometheus
-exporter.  The prometheus exporter works in a fully automatic way, based
-on the behavior of the stats component.  Therefore, when customizing the
-statistics that mite exports, it is sufficient to work on the stats
-component; the prometheus exporter will do the right thing.
+the reporting of test data: the stats component and the exporter.  The
+exporter, and its stats outputs such as Prometheus and InfluxDB, works in a
+fully automatic way, based on the behavior of the stats component.
+Therefore, when customizing the statistics that mite exports, it is
+sufficient to work on the stats component; the outputs will do the right
+thing.
 
 Mite stats are registered as `entry points`_ in python.  Therefore, any
 modules that you install that extend miteʼs stats will automatically be
 picked up when the stats process starts.  It logs a message for each
 moduleʼs stats that it finds, so you will know exactly what is loaded.
+See :doc:`plugins/writing` for every way a plugin can extend mite.
 
 .. _entry points: https://amir.rachum.com/blog/2017/07/28/python-entry-points/
 
@@ -105,6 +107,42 @@ our package:
    [project.entry-points.mite_stats]
    mite_amqp = "your_package.amqp:_MITE_STATS"
 
+Stats are definitions only: they say what to measure and are shared by
+every aggregator.  Each aggregator keeps its own running values for each
+stat, in a ``mite.stats.StatAggregation`` created from the stat's
+``aggregation_class``.
+
+Adding a new kind of stat
+-------------------------
+
+If none of ``Counter``, ``Accumulator``, ``Gauge`` and ``Histogram``
+aggregates values the way you need, subclass ``mite.stats.Stat`` and point
+its ``aggregation_class`` at a ``mite.stats.StatAggregation`` subclass.
+The aggregation's ``process(msg)`` is called with every message, and its
+``dump()`` returns the values gathered since the last dump and resets them.
+The dump must use one of the formats the outputs understand, with
+``"type"`` set to ``"Counter"``, ``"Gauge"`` or ``"Histogram"``; the easiest
+way is to extend one of the built-in aggregations.  For example, a gauge
+that reports the highest value seen in each interval:
+
+.. code-block:: python
+
+   from dataclasses import dataclass
+
+   from mite.stats import GaugeAggregation, Stat
+
+
+   class MaxGaugeAggregation(GaugeAggregation):
+       def process(self, msg):
+           if self.stat.matcher(msg):
+               for key, value in self.stat.extractor.extract(msg):
+                   self.metrics[key] = max(value, self.metrics.get(key, value))
+
+
+   @dataclass(frozen=True)
+   class MaxGauge(Stat):
+       aggregation_class = MaxGaugeAggregation
+
 
 Configuring custom stats
 ------------------------
@@ -127,6 +165,16 @@ omit the exclude one).
 The format of both argumentsʼ value is a comma-separated list without
 spaces: ``--stats-include-processors=processor1,processor2``
 
+``mite stats`` and ``mite influxdb init`` take both options.
+
+A processor whose plugin needs a package that isnʼt installed (because the
+pluginʼs extra wasnʼt installed, e.g. ``mite[playwright]``) is skipped. When
+loading every processor, that is logged at INFO in a single line, as itʼs
+expected on an install without that extra. If you name such a processor in
+``--stats-include-processors`` it is a warning instead, as you asked for
+stats you wonʼt get. A plugin that fails to import for any other reason
+always warns.
+
 Some processors are opt-in: they are skipped unless named in
 ``--stats-include-processors``, because they add series that most tests donʼt
 need. List them alongside the other processors you want:
@@ -134,6 +182,14 @@ need. List them alongside the other processors you want:
 .. code-block:: bash
 
    mite stats --stats-include-processors=mite,mite_http,mite_http_extended
+
+A plugin makes a processor opt-in by registering it in the
+``mite_stats_opt_in`` entry point group instead of ``mite_stats``:
+
+.. code-block:: toml
+
+   [project.entry-points.mite_stats_opt_in]
+   mite_http_extended = "mite_http.stats:EXTENDED_HTTP_STATS"
 
 Available processors
 --------------------
@@ -152,3 +208,41 @@ The following processors are provided by mite:
   testing, including page load, network resource and paint timings
 - ``mite_selenium`` – statistics about miteʼs selenium-integrated
   browser testing
+
+Exact and estimated percentiles
+-------------------------------
+
+``mite scenario test`` and ``mite journey test`` compute two sets of
+response time statistics:
+
+- The console output every 2 seconds, the ``--report`` benchmark report and
+  the ``--*-threshold`` checks are **exact**: they're computed from every
+  response time, which is kept in memory for the whole run.
+- The stats outputs (``--stats-output``, and ``mite exporter`` in
+  distributed runs) report percentiles **estimated** from histogram bins:
+  Prometheus by design, and InfluxDB's ``p50`` to ``p99`` fields by
+  interpolating within the bin that contains each percentile. Counts, sums
+  and averages are exact.
+
+So a percentile in Grafana can differ from the benchmark report by up to the
+width of the bin it falls in. To narrow the gap, give the histograms more
+bins around the response times you care about, e.g.
+``MITE_HTTP_HISTOGRAM_BUCKETS=0.01,0.02,0.05,0.1,0.15,0.2,0.3,0.5,1,2,5``
+for ``mite_http``.
+
+Exact percentiles use linear interpolation between the two nearest
+samples, so they always lie within the observed range.
+
+The benchmark (``mite.logoutput:RequestStatsOutput``) counts as requests the
+message types that plugins register, whose messages carry a ``total_time``,
+through the ``mite_benchmark_requests`` entry point group. A plugin adds
+its own without changing mite itself:
+
+.. code-block:: toml
+
+   [project.entry-points.mite_benchmark_requests]
+   my_plugin = "my_plugin.message_types:BENCHMARK_REQUESTS"
+
+where ``BENCHMARK_REQUESTS`` is a collection of message type names.
+``mite_http`` registers ``http_metrics``, and ``mite_selenium`` its page load
+and network resource metrics, this way.

@@ -14,8 +14,9 @@ from mite.cli.test import (
 )
 from mite.logoutput import (
     BenchmarkSpec,
-    HttpStatsOutput,
+    RequestStatsOutput,
     _parse_pct_spec,
+    _percentile,
     _StatsBucket,
     load_benchmark_percentiles,
 )
@@ -30,10 +31,10 @@ def test_journey_logging():
 
     optsFalse = {}
 
-    h = HttpStatsOutput(optsTrue)
+    h = RequestStatsOutput(optsTrue)
     assert h._journey_logging is True
 
-    h = HttpStatsOutput(optsFalse)
+    h = RequestStatsOutput(optsFalse)
     assert h._journey_logging is False
 
 
@@ -74,7 +75,7 @@ def txn_config(pct_config):
 
 
 def _stats(opts=None, messages=()):
-    h = HttpStatsOutput({"--benchmark-percentiles": "50:0,90:100", **(opts or {})})
+    h = RequestStatsOutput({"--benchmark-percentiles": "50:0,90:100", **(opts or {})})
     for msg in messages:
         h.process_message(msg)
     h.finalise()
@@ -161,10 +162,9 @@ def test_finalise_includes_last_period():
 def test_global_stats_unchanged():
     h = _stats(messages=MESSAGES)
     all_times = A_TIMES + B_TIMES
-    quantiles = statistics.quantiles(all_times, n=100)
     assert h.percentiles_list_resp_time_store == [
-        (50, 0, quantiles[49]),
-        (90, 100, quantiles[89]),
+        (50, 0, _percentile(sorted(all_times), 50)),
+        (90, 100, _percentile(sorted(all_times), 90)),
     ]
     assert h.mean_resp_time == pytest.approx(statistics.fmean(all_times))
     assert h._resp_time_min == min(all_times)
@@ -182,7 +182,7 @@ def test_stats_split_by_transaction(txn_config):
     assert stats[TXN_B].resp_time_mean == pytest.approx(0.6)
 
     by_transaction = h.percentiles_by_transaction
-    assert by_transaction[TXN_A][1][2] == statistics.quantiles(A_TIMES, n=100)[89]
+    assert by_transaction[TXN_A][1][2] == _percentile(sorted(A_TIMES), 90)
 
 
 def test_requests_outside_a_transaction_only_count_globally(txn_config):
@@ -274,7 +274,7 @@ def test_threshold_breach_names_transaction(caplog):
 
 
 def test_pct_formats_exact_index():
-    h = HttpStatsOutput({})
+    h = RequestStatsOutput({})
     h._global.recent_resp_times.extend([0.1, 0.2, 0.3])
     assert h._pct(50) == "0.200000"
 
@@ -304,7 +304,7 @@ def test_cli_error_threshold_used_without_config():
 
 
 def test_error_threshold_defaults_to_zero():
-    assert HttpStatsOutput({}).max_errors_threshold == 0
+    assert RequestStatsOutput({}).max_errors_threshold == 0
 
 
 def test_star_error_threshold_overrides_cli_option(pct_config):
@@ -395,8 +395,8 @@ def test_report_threshold_in_same_cell(pct_config):
     h = _stats({"--benchmark-percentiles": spec}, MESSAGES)
     _, rows = _latency_rows(h)
     assert rows["*"]["50 %tile"] == "120.00ms"
-    assert rows["*"]["90 %tile"] == "560.00ms \u2717\n<400ms"
-    assert rows[TXN_A]["90 %tile"] == "189.00ms \u2717\n<100ms"
+    assert rows["*"]["90 %tile"] == "440.00ms \u2717\n<400ms"
+    assert rows[TXN_A]["90 %tile"] == "181.00ms \u2717\n<100ms"
 
 
 def test_report_error_cells(pct_config):

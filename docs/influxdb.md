@@ -12,47 +12,51 @@ InfluxDB line-protocol points and writes them to one or more InfluxDB instances.
 
 ### Configuration
 
-Set `INFLUXDB_VERSION` to select the client (default `v3`), then the
-matching variables below. For additional simultaneous instances, suffix
-every variable with `_2`, `_3`, etc.
+Each InfluxDB server is one `--stats-output` URL. The scheme selects the
+InfluxDB version:
 
-| Version | Required env vars |
-|---|---|
-| v1 | `INFLUXDB_HOST`, `INFLUXDB_USERNAME`, `INFLUXDB_PASSWORD`, `INFLUXDB_DATABASE` (optional `INFLUXDB_RETENTION_POLICY`, default `autogen`) |
-| v2 | `INFLUXDB_HOST`, `INFLUXDB_TOKEN`, `INFLUXDB_BUCKET`, `INFLUXDB_ORG` |
-| v3 | `INFLUXDB_HOST`, `INFLUXDB_TOKEN`, `INFLUXDB_DATABASE` |
+```text
+influxdb1://HOST[:PORT]/DATABASE[/RETENTION_POLICY]
+influxdb2://HOST[:PORT]/ORG/BUCKET
+influxdb3://HOST[:PORT]/DATABASE
+```
 
-A fuller reference, including how each version maps onto the underlying
-client, is in [Configuration reference](#configuration-reference) below.
+Query parameters:
+
+| Parameter | Versions | Meaning |
+|---|---|---|
+| `tls=true` | all | Connect over https (default http) |
+| `buckets=true` | all | Also write raw histogram bucket points (`le`-tagged, Prometheus-style) alongside the computed percentiles |
+| `token_env=NAME` | v2, v3 | Environment variable holding the API token (default `INFLUXDB_TOKEN`) |
+| `username_env=NAME`, `password_env=NAME` | v1 | Environment variables holding the credentials (default `INFLUXDB_USERNAME`, `INFLUXDB_PASSWORD`) |
+
+Credentials never go in the URL, where they'd show up in process lists and
+logs: a URL containing `user:password@` or `token@` is rejected, with the
+credentials masked in the error. Unknown parameters, a missing host, the wrong
+number of path segments, or an unset credential variable are errors too.
 
 ### Via `mite` test run (in-process)
 
-Pass `--influxdb=N` to attach N `InfluxDBProcessor` message processors
-([mite/influxdb_processor.py](https://github.com/sky-uk/mite/blob/master/mite/influxdb_processor.py))
-alongside the existing message processors:
+Pass `--stats-output` once per InfluxDB server:
 
 ```bash
-# Single InfluxDB instance (suffix "")
-mite journey test --influxdb=1 mite.example:journey mite.example:datapool
+mite journey test --stats-output=influxdb3://localhost:8181/mite mite.example:journey mite.example:datapool
 
-# Two InfluxDB instances at once (suffix "" and "_2")
-mite scenario test --influxdb=2 mite.example:scenario
-
-# Include raw histogram buckets (le-tagged points) in addition to percentiles
-mite scenario test --influxdb=1 --include-buckets mite.example:scenario
+# Two servers at once, each with its own token
+mite scenario test \
+    --stats-output=influxdb3://influx-a:8181/mite?token_env=INFLUX_A_TOKEN \
+    --stats-output=influxdb1://influx-b:8086/mite?buckets=true \
+    mite.example:scenario
 ```
 
-`--include-buckets` additionally emits raw histogram bucket points (`le`-tagged,
-Prometheus-style) alongside the computed percentiles, letting downstream tools
-reconstruct exact distributions instead of relying on pre-computed percentiles.
+The test process runs one `Aggregator`
+([mite/stats.py](https://github.com/sky-uk/mite/blob/master/mite/stats.py)) that
+sends each stats dump to every output, so adding servers doesn't repeat the
+aggregation. When the test finishes, the aggregator sends what it gathered since
+its last dump and then closes the outputs, so the final partial interval isn't
+lost.
 
-Each `InfluxDBProcessor` wraps its own `Stats` aggregator
-([mite/stats.py](https://github.com/sky-uk/mite/blob/master/mite/stats.py)) and
-`InfluxMetrics` sink, so stats dumps are converted to points and flushed on the
-cadence described in [Layers](#layers), independent of whatever other message
-processors (`--message-processors`) are attached.
-
-### As an individual component (`influxdb_exporter`)
+### As an individual component (`mite exporter`)
 
 InfluxDB writing can also run completely out-of-process, decoupled from the
 test itself — useful when running distributed load tests (separate
@@ -60,30 +64,26 @@ test itself — useful when running distributed load tests (separate
 message bus rather than consumed in-process:
 
 ```bash
-mite influxdb_exporter --stats-out-socket=tcp://0.0.0.0:14305 --include-buckets
+mite exporter --stats-out-socket=tcp://0.0.0.0:14305 --stats-output=influxdb3://influx-a:8181/mite
 ```
 
 This binds a receiver to `--stats-out-socket` (the same socket `mite stats`
-publishes dumped stats to), feeds every received message into a single
-`InfluxMetrics` instance (via `mite.web.influx_metrics()`,
-[mite/web/\_\_init\_\_.py](https://github.com/sky-uk/mite/blob/master/mite/web/__init__.py)),
-and flushes to InfluxDB on receipt — independent of any particular test process.
-
-It reads the same `INFLUXDB_*`/`INFLUXDB_VERSION` environment variables as
-above, but always the unsuffixed, single-instance config: `influxdb_exporter`
-does not support the `--influxdb=N` multi-instance flag. To write to multiple
-InfluxDB instances, run multiple `influxdb_exporter` processes, each with its
-own (unsuffixed) env vars pointed at a different instance.
+publishes dumped stats to) and sends every received dump to each output. The
+same command can export to Prometheus too, by adding
+`--stats-output=prometheus://0.0.0.0:9301`.
 
 ### Seeding metrics before a run (`influxdb init`)
 
 ```bash
-mite influxdb init --influxdb=2
+mite influxdb init influxdb3://influx-a:8181/mite influxdb1://influx-b:8086/mite
 ```
 
-Writes a zero-valued point for every registered `mite_stats` entry point stat
+Takes the same URLs as `--stats-output`, and writes a zero-valued point for
+every registered `mite_stats` entry point stat (or only those named in
+`--stats-include-processors`, less any in `--stats-exclude-processors`, as for
+`mite stats`)
 (see [pyproject.toml](https://github.com/sky-uk/mite/blob/master/pyproject.toml)
-`[project.entry-points.mite_stats]`) to each configured InfluxDB instance, so
+`[project.entry-points.mite_stats]`) to each one, so
 dashboards and alerts have a baseline series to chart against before the first
 real test data point arrives (see
 [mite/cli/influxdb.py](https://github.com/sky-uk/mite/blob/master/mite/cli/influxdb.py)).
@@ -95,10 +95,10 @@ pytest test/test_influxdb_exporter.py
 ```
 
 [test/test_influxdb_exporter.py](https://github.com/sky-uk/mite/blob/master/test/test_influxdb_exporter.py)
-covers `InfluxCounter`, `InfluxGauge` and `InfluxHistogram` point conversion,
-delta/cumulative field correctness, and histogram percentile math. These tests
-exercise the stat model directly and do not require a running InfluxDB instance
-or network access (no backend is constructed).
+covers point conversion for counters, gauges and histograms, the change and
+cumulative fields, histogram percentiles, and `influxdb init` points. These
+tests use a mock backend and don't need a running InfluxDB instance or network
+access.
 
 ## Architecture
 
@@ -118,12 +118,11 @@ digraph influxdb_architecture {
         J -> S [label="raw messages"];
     }
 
-    IM [label="InfluxMetrics\nmite/web/influxdb.py"];
+    IM [label="InfluxMetrics\nmite/stats_outputs/influxdb.py"];
     W  [label="InfluxdbWriter"];
-    B  [label="Backend adapter", shape=diamond];
-    B1 [label="_InfluxV1Backend"];
-    B2 [label="_InfluxV2Backend"];
-    B3 [label="_InfluxV3Backend"];
+    B  [label="influxdb_backend(url)", shape=diamond];
+    B1 [label="_InfluxDBClientBackend"];
+    B3 [label="_InfluxDBClient3Backend"];
     C1 [label="influxdb-client"];
     C2 [label="influxdb_client_3"];
     DB [label="InfluxDB", shape=cylinder];
@@ -131,11 +130,9 @@ digraph influxdb_architecture {
     S  -> IM [label="dumped stats ~4x/sec"];
     IM -> W  [label="InfluxPoint batches"];
     W  -> B;
-    B  -> B1 [label="v1"];
-    B  -> B2 [label="v2"];
-    B  -> B3 [label="v3"];
+    B  -> B1 [label="influxdb1://, influxdb2://"];
+    B  -> B3 [label="influxdb3://"];
     B1 -> C1;
-    B2 -> C1;
     B3 -> C2;
     C1 -> DB;
     C2 -> DB;
@@ -144,34 +141,41 @@ digraph influxdb_architecture {
 
 Files:
 
-- [mite/web/influxdb.py](https://github.com/sky-uk/mite/blob/master/mite/web/influxdb.py)
-  — core writer, stat aggregation/point conversion, and backend adapters
-- [mite/web/\_\_init\_\_.py](https://github.com/sky-uk/mite/blob/master/mite/web/__init__.py)
-  — Flask app exposing `/metrics` (Prometheus); also re-exports `InfluxMetrics`
-- [mite/web/prometheus.py](https://github.com/sky-uk/mite/blob/master/mite/web/prometheus.py)
-  — sibling Prometheus exporter (not covered here)
+- [mite/stats_outputs/influxdb.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/influxdb.py)
+  — point conversion, writer and backend adapters
+- [mite/stats_outputs/cumulative.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/cumulative.py)
+  — cumulative values of the aggregator's dumps, shared with the Prometheus output
+- [mite/stats_outputs/\_\_init\_\_.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/__init__.py)
+  — `--stats-output` URL parsing and loading
+- [mite/stats_outputs/prometheus.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/prometheus.py)
+  — the `prometheus://` stats output (not covered here)
 
 ### Layers
 
-1. **Stat model** (`InfluxStat`, `InfluxCounter`, `InfluxGauge`, `InfluxHistogram`)
-   Mirror the shape of `mite.stats` types but render to `InfluxPoint` objects
-   instead of Prometheus text. Each keeps running totals plus a
-   `_prev_*` snapshot so that `to_points()` can emit both a delta (`value`,
-   `count`, `sum`, percentiles computed from the delta buckets) and a
-   cumulative value (`value_cumulative`, `count_cumulative`, ...) per flush.
-   `InfluxHistogram` additionally reconstructs percentiles from histogram
-   buckets (`_percentile_from_buckets`) and can optionally emit raw bucket
-   points (`include_buckets=True`, Prometheus-style `le` tag) for exact
-   reconstruction downstream.
+1. **Points** (`_counter_points`, `_gauge_points`, `_histogram_points`)
+   Each aggregator dump holds what changed since the previous dump, and
+   `CumulativeStats` (`mite/stats_outputs/cumulative.py`, also used by the
+   Prometheus output) adds it to the values since the start of the run. Each stat in a dump
+   becomes points with both: the change (`value`, `count`, `sum`, `avg`, and
+   percentiles from the change's bucket counts) and the total
+   (`value_cumulative`, `count_cumulative`, ...). Only label combinations in the
+   dump are written. Percentiles are estimated from the histogram buckets
+   (`_percentiles`), and raw cumulative bucket points can be added (`buckets=true`,
+   Prometheus-style `le` tag) for exact reconstruction downstream. Counters are
+   always written as integers and gauges as floats, because InfluxDB rejects a
+   field that changes type. `influxdb_init_points` builds the `influxdb init`
+   points the same way, from zero values. A stat with an unknown dump `"type"`
+   is skipped, with an error logged once.
 
 2. **`InfluxMetrics`** (extends `InfluxdbWriter`)
-   The stats *sink*. `process(message)` is called with a stats dump (a list
-   of per-metric dicts produced by `mite.stats.Stats`). It creates/updates the
-   relevant `InfluxStat` instances, buffers the resulting points, and flushes
+   The `influxdb` stats output, created by `influxdb_output()` for each
+   `influxdb1://`, `influxdb2://` or `influxdb3://` `--stats-output` URL. `send(message)` is called with a
+   stats dump (a list of per-metric dicts produced by `mite.stats.Aggregator`). It converts the
+   dump to points, buffers them, and flushes
    them to InfluxDB at a throttled cadence:
    - `MIN_FLUSH_INTERVAL = 1.0s` — stats dumps arrive roughly every 0.25s but
      a single Influx write can take longer, so points are buffered across
-     several `process()` calls and flushed at a slower, steadier cadence.
+     several `send()` calls and flushed at a slower, steadier cadence.
    - `MAX_PENDING_POINTS = 5000` — hard cap on buffered points; oldest points
      are dropped (with an error log) if a stalled backend can't keep up, to
      bound memory on long-running tests.
@@ -181,7 +185,7 @@ Files:
 
 3. **`InfluxdbWriter`**
    The transport layer, independent of the stats model. Responsibilities:
-   - Instantiates the correct backend adapter via `_create_influx_backend`.
+   - Writes through the backend adapter it is given (see `influxdb_backend`).
    - Writes are asynchronous: a single-worker `ThreadPoolExecutor` plus a
      `BoundedSemaphore(1)` ensure **at most one write is ever in flight**. If
      a new batch of points arrives while a write is still pending,
@@ -200,31 +204,23 @@ Files:
    All adapters implement `write_points(points: list[InfluxPoint])` and
    `close()`, isolating the rest of the system from version-specific client
    APIs:
-   - `_InfluxV2ClientBackend` — base class wrapping `influxdb_client.InfluxDBClient`
-     with `SYNCHRONOUS` writes (used directly for v2).
-   - `_InfluxV1Backend` — subclasses the v2 client backend, mapping the
-     legacy `database`/`retention_policy`/`username:password` model onto the
-     v2 client's `bucket`/`token` model (InfluxDB 1.8+ compatibility API).
-   - `_InfluxV2Backend` — thin config wrapper around `_InfluxV2ClientBackend`.
-   - `_InfluxV3Backend` — uses the separate `influxdb_client_3` package
+   - `_InfluxDBClientBackend` — wraps `influxdb_client.InfluxDBClient` with
+     `SYNCHRONOUS` writes. Used for v2, and for v1 through InfluxDB 1.8+'s v2
+     compatibility API (`bucket=DATABASE/RETENTION_POLICY`,
+     `token=USERNAME:PASSWORD`, `org="-"`).
+   - `_InfluxDBClient3Backend` — uses the separate `influxdb_client_3` package
      (`InfluxDBClient3`), InfluxDB's v3/IOx line.
    - Client imports are deferred (done inside `__init__`/`write_points`) so
      only the SDK needed for the configured version has to be installed.
 
-   The version to use is selected via `_create_influx_backend` /
-   `_create_single_backend`, which reads `INFLUXDB_VERSION` (via
-   `packaging.version.Version`, so values like `1`, `2.0`, `v3` all parse —
-   only the major version is used) and dispatches to the matching adapter,
-   defaulting to v3 if unset.
+   `influxdb_backend(url)` builds the adapter from a `--stats-output` URL,
+   choosing it by the URL scheme.
 
-### Multi-instance support
+### Multiple servers
 
-Every config lookup and class constructor accepts a `suffix` (e.g. `""`,
-`"_2"`, `"_3"`, ...), allowing simultaneous writes to **N independent InfluxDB
-instances** from a single test run — e.g. `INFLUXDB_HOST` and
-`INFLUXDB_HOST_2` configure two different destinations. The `--influxdb=N`
-CLI flag controls how many `InfluxdbWriter`/`InfluxDBProcessor` instances are
-created, each with its own suffix.
+Each `--stats-output` URL creates its own `InfluxMetrics`, writer and backend,
+so there's no limit on the number of InfluxDB servers, and servers of different
+versions can be mixed.
 
 ### Distributed topology
 
@@ -238,7 +234,7 @@ digraph influxdb_topology {
     R2  [label="runner"];
     D   [label="duplicator"];
     ST  [label="mite stats"];
-    EXP [label="mite influxdb_exporter"];
+    EXP [label="mite exporter"];
     DB  [label="InfluxDB", shape=cylinder];
 
     R1 -> D [label="messages"];
@@ -249,30 +245,13 @@ digraph influxdb_topology {
 }
 ```
 
-## Configuration reference
-
-Selected once via `INFLUXDB_VERSION{suffix}` (default `"v3"`; only the major
-version matters: `1`, `2`, `3`). Remaining variables depend on the version:
-
-| Version | Required env vars | Notes |
-|---|---|---|
-| v1 | `INFLUXDB_HOST`, `INFLUXDB_USERNAME`, `INFLUXDB_PASSWORD`, `INFLUXDB_DATABASE` | `INFLUXDB_RETENTION_POLICY` optional, defaults to `autogen`. Internally mapped to the v2 client (`bucket=database/retention_policy`, `token=username:password`, `org="-"`). |
-| v2 | `INFLUXDB_HOST`, `INFLUXDB_TOKEN`, `INFLUXDB_BUCKET`, `INFLUXDB_ORG` | Uses `influxdb_client.InfluxDBClient` directly. |
-| v3 | `INFLUXDB_HOST`, `INFLUXDB_TOKEN`, `INFLUXDB_DATABASE` | Uses `influxdb_client_3.InfluxDBClient3`. |
-
-For a second simultaneous instance, suffix every variable with `_2`
-(`INFLUXDB_VERSION_2`, `INFLUXDB_HOST_2`, ...), `_3` for a third, etc.
-Missing required variables raise `InfluxConfigError`
-([mite/exceptions.py](https://github.com/sky-uk/mite/blob/master/mite/exceptions.py))
-and abort writer creation.
-
 ## Key classes reference
 
 | Class | Role |
 |---|---|
 | `InfluxPoint` | Plain dataclass: `measurement`, `tags`, `fields`, `time_ns` |
-| `InfluxStat` / `InfluxCounter` / `InfluxGauge` / `InfluxHistogram` | Convert `mite.stats` dumps into `InfluxPoint`s, tracking deltas |
+| `CumulativeStats` (`mite/stats_outputs/cumulative.py`) | Cumulative values of every dump so far, shared with the Prometheus output |
 | `InfluxdbWriter` | Async, single-in-flight-write transport to a configured backend |
 | `InfluxMetrics` | `InfluxdbWriter` subclass; buffers/throttles/flushes points from stats dumps |
-| `_InfluxBackend` / `_InfluxV1Backend` / `_InfluxV2Backend` / `_InfluxV3Backend` | Version-specific client adapters |
-| `InfluxDBProcessor` ([mite/influxdb_processor.py](https://github.com/sky-uk/mite/blob/master/mite/influxdb_processor.py)) | Message processor wiring a `Stats` aggregator to `InfluxMetrics` for in-process test runs |
+| `_InfluxBackend` / `_InfluxDBClientBackend` / `_InfluxDBClient3Backend` | Version-specific client adapters, built by `influxdb_backend(url)` |
+| `influxdb_output` | `mite_stats_outputs` factory for `influxdb1://`, `influxdb2://` and `influxdb3://` URLs |

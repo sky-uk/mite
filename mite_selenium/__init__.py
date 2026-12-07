@@ -15,6 +15,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 from mite.exceptions import MiteError
 from mite.utils import spec_import
 
+from .message_types import SELENIUM_PAGE_LOAD_METRICS
+
 logger = logging.getLogger(__name__)
 
 
@@ -146,7 +148,7 @@ class _SeleniumWrapper:
 
         if metrics:
             self._context.send(
-                "selenium_page_load_metrics",
+                SELENIUM_PAGE_LOAD_METRICS,
                 **self._extract_and_convert_metrics_to_seconds(metrics),
             )
 

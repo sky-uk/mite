@@ -1,18 +1,20 @@
 import asyncio
 import gc
 import logging
+import sys
 import time
 import tracemalloc
 
 from prettytable import PrettyTable
 
 from mite.datapools import SingleRunDataPoolWrapper
-from mite.influxdb_processor import InfluxDBProcessor
-from mite.logoutput import ALL_TRANSACTIONS_KEY, DebugMessageOutput, HttpStatsOutput
+from mite.logoutput import ALL_TRANSACTIONS_KEY, DebugMessageOutput, RequestStatsOutput
 
 from ..collector import Collector
 from ..controller import Controller
 from ..recorder import Recorder
+from ..stats import Aggregator
+from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
 from ..volume_model import oneshot_vm
 from .common import (
@@ -77,12 +79,6 @@ def _setup_msg_processors(receiver, opts):
         spec_import(x)(opts) for x in opts["--message-processors"].split(",") if x
     ]
 
-    if opts["--influxdb"]:
-        influxdb_count = int(opts["--influxdb"])
-        for i in range(influxdb_count):
-            suffix = "" if i == 0 else f"_{i+1}"
-            extra_processors.append(InfluxDBProcessor(opts, suffix=suffix))
-
     for processor in extra_processors:
         if hasattr(processor, "process_message"):
             receiver.add_listener(processor.process_message)
@@ -92,11 +88,19 @@ def _setup_msg_processors(receiver, opts):
             logging.error(
                 f"Class {processor.__name__} does not have a process(_raw)_message method!"
             )
+
+    # One aggregator for all stats outputs, closed (sending its final dump)
+    # with the other processors at the end of the test
+    stats_outputs = load_stats_outputs(opts.get("--stats-output") or [], opts)
+    if stats_outputs:
+        aggregator = Aggregator(stats_outputs)
+        receiver.add_listener(aggregator.process)
+        extra_processors.append(aggregator)
     return extra_processors
 
 
-def _get_http_stats_output(receiver):
-    listeners = receiver.filter_listeners(HttpStatsOutput)
+def _get_request_stats_output(receiver):
+    listeners = receiver.filter_listeners(RequestStatsOutput)
     return listeners[0].__self__ if len(listeners) == 1 else None
 
 
@@ -150,7 +154,14 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
     debug_message_output = DebugMessageOutput(opts)
     receiver.add_listener(debug_message_output.process_message)
     extra_processors = _setup_msg_processors(receiver, opts)
-    http_stats_output = _get_http_stats_output(receiver)
+    request_stats_output = _get_request_stats_output(receiver)
+    if request_stats_output is None:
+        # The error threshold always applies, so without it the test would
+        # run to the end and then fail
+        sys.exit(
+            "mite: --message-processors must include mite.logoutput:RequestStatsOutput, "
+            "which the error and response time thresholds and --report use"
+        )
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     if opts["--debugging"]:
@@ -185,27 +196,27 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
         if hasattr(processor, "close"):
             processor.close()
 
-    http_stats_output.finalise()
-    http_stats_output._scenarios_completed_time = time.time()
+    request_stats_output.finalise()
+    request_stats_output._scenarios_completed_time = time.time()
     has_error = False
 
-    if _check_error_thresholds(http_stats_output):
+    if _check_error_thresholds(request_stats_output):
         has_error = True
 
     if opts.get("--max-response-time-threshold") != "0":
-        max_response_time = http_stats_output._resp_time_max * 1000
+        max_response_time = request_stats_output._resp_time_max * 1000
         if max_response_time > int(opts["--max-response-time-threshold"]):
             has_error = True
             logging.error("Max response time exceeded: %sms", max_response_time)
 
     if opts.get("--mean-response-time-threshold") != "0":
-        mean_response_time = http_stats_output.mean_resp_time * 1000
+        mean_response_time = request_stats_output.mean_resp_time * 1000
         if mean_response_time > int(opts["--mean-response-time-threshold"]):
             has_error = True
             logging.error("Mean response time exceeded: %sms", mean_response_time)
 
     if opts.get("--standard-deviation-response-time-threshold") != "0":
-        resp_time_stddev = http_stats_output.resp_time_standard_deviation * 1000
+        resp_time_stddev = request_stats_output.resp_time_standard_deviation * 1000
         if resp_time_stddev > int(opts["--standard-deviation-response-time-threshold"]):
             has_error = True
             logging.error(
@@ -213,7 +224,7 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
             )
 
     if opts.get("--standard-deviation-req-sec-threshold") != "0":
-        req_sec_stddev = http_stats_output.req_sec_standard_deviation
+        req_sec_stddev = request_stats_output.req_sec_standard_deviation
         if req_sec_stddev > int(opts["--standard-deviation-req-sec-threshold"]):
             has_error = True
             logging.error("Request per second exceeded: %s", req_sec_stddev)
@@ -221,15 +232,15 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
 
     if opts.get("--report"):
         percentile_results = (
-                http_stats_output.percentiles_list_resp_time_store,
-                http_stats_output.percentiles_by_transaction,
+                request_stats_output.percentiles_list_resp_time_store,
+                request_stats_output.percentiles_by_transaction,
             )
-        benchmark_report(http_stats_output, percentile_results)
+        benchmark_report(request_stats_output, percentile_results)
         global_results, transaction_results = percentile_results
         if _check_percentile_thresholds(global_results):
             has_error = True
         for transaction, results in transaction_results.items():
-            if http_stats_output.transaction_stats[transaction].req_total == 0:
+            if request_stats_output.transaction_stats[transaction].req_total == 0:
                 logging.warning(
                     f"[{transaction}] No responses recorded for this transaction; "
                     "check the name matches the transaction exactly"
@@ -242,19 +253,19 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
         raise Exception("Mite test failed")
 
 
-def _check_error_thresholds(http_stats_output):
+def _check_error_thresholds(request_stats_output):
     """Log error threshold breaches; return True if any were breached.
 
     An error threshold of 0 allows no errors.
     """
     breached = False
-    if http_stats_output.max_errors_threshold < http_stats_output.error_total:
+    if request_stats_output.max_errors_threshold < request_stats_output.error_total:
         breached = True
-        logging.error("Error count exceeded: %s", http_stats_output.error_total)
+        logging.error("Error count exceeded: %s", request_stats_output.error_total)
 
-    error_thresholds = http_stats_output.transaction_max_errors_thresholds
+    error_thresholds = request_stats_output.transaction_max_errors_thresholds
     for transaction, threshold in error_thresholds.items():
-        errors = http_stats_output.transaction_stats[transaction].error_total
+        errors = request_stats_output.transaction_stats[transaction].error_total
         if errors > threshold:
             breached = True
             logging.error(f"[{transaction}] Error count exceeded {threshold}: {errors}")
@@ -369,18 +380,18 @@ def _req_sec_row(label, bucket):
     ]
 
 
-def _report_rows(http_stats_output, percentile_results):
+def _report_rows(request_stats_output, percentile_results):
     """(label, bucket, percentile results, error threshold) for the run as a
     whole, labelled "*", followed by each configured transaction."""
     global_results, transaction_results = percentile_results
-    error_thresholds = http_stats_output.transaction_max_errors_thresholds
+    error_thresholds = request_stats_output.transaction_max_errors_thresholds
     yield (
         ALL_TRANSACTIONS_KEY,
-        http_stats_output._global,
+        request_stats_output._global,
         global_results,
-        http_stats_output.max_errors_threshold,
+        request_stats_output.max_errors_threshold,
     )
-    for transaction, bucket in sorted(http_stats_output.transaction_stats.items()):
+    for transaction, bucket in sorted(request_stats_output.transaction_stats.items()):
         yield (
             transaction,
             bucket,
@@ -389,8 +400,8 @@ def _report_rows(http_stats_output, percentile_results):
         )
 
 
-def _report_tables(http_stats_output, percentile_results):
-    rows = list(_report_rows(http_stats_output, percentile_results))
+def _report_tables(request_stats_output, percentile_results):
+    rows = list(_report_rows(request_stats_output, percentile_results))
     # Rows can have different percentile specs, so use the union of them
     percentiles = sorted({p for _, _, results, _ in rows for p, _, _ in results})
 
@@ -415,9 +426,9 @@ def _report_tables(http_stats_output, percentile_results):
     return latency_table, requests_table
 
 
-def benchmark_report(http_stats_output, percentile_results):
-    latency_table, requests_table = _report_tables(http_stats_output, percentile_results)
-    data_transfer, data_unit = human_readable_bytes(http_stats_output._data_transferred)
+def benchmark_report(request_stats_output, percentile_results):
+    latency_table, requests_table = _report_tables(request_stats_output, percentile_results)
+    data_transfer, data_unit = human_readable_bytes(request_stats_output._data_transferred)
     print("\n" + "=" * 20 + " MITE Benchmark Report " + "=" * 20, end="\n\n")
     print("Latency")
     print(latency_table)
@@ -426,7 +437,7 @@ def benchmark_report(http_stats_output, percentile_results):
     print(requests_table, end="\n\n")
     print("=" * 27 + " Summary " + "=" * 27)
     print(
-        f"{http_stats_output._req_total} requests in {http_stats_output._scenarios_completed_time - http_stats_output._init_time:.2f}s, {data_transfer:.2f} {data_unit} data transferred",
+        f"{request_stats_output._req_total} requests in {request_stats_output._scenarios_completed_time - request_stats_output._init_time:.2f}s, {data_transfer:.2f} {data_unit} data transferred",
         end="\n\n",
     )
 

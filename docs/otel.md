@@ -17,7 +17,7 @@ Mite provides optional OpenTelemetry tracing for observing journey execution, tr
 ## Installation
 
 ```bash
-pip install mite[otel]
+pip install mite[http,otel]
 ```
 
 ## Quick start
@@ -25,7 +25,7 @@ pip install mite[otel]
 First, create a simple scenario in `demo_otel.py`:
 
 ```python
-from mite.otel import mite_http_traced
+from mite_http.otel import mite_http_traced
 from mite_http import mite_http
 from mite import ensure_average_separation
 
@@ -196,7 +196,7 @@ time and client lag.
 HTTP requests in traced journeys automatically include W3C `traceparent` headers for distributed tracing. They are added to a copy of the `headers` you pass, so a shared headers dict never carries one request's trace context into another:
 
 ```python
-from mite.otel import mite_http_traced
+from mite_http.otel import mite_http_traced
 
 @mite_http_traced
 async def call_downstream_service(ctx):
@@ -227,12 +227,31 @@ async def my_journey(ctx):
         # Your logic here
 ```
 
+## Tracing Plugin Journeys
+
+`mite.otel` itself knows nothing about plugins. A plugin adds a traced journey
+decorator by wrapping its own decorator with `traced_journey`, which puts the
+journey in a span, gives its transactions spans, and lets the plugin's own
+patched code check `is_in_traced_journey()` to add client spans. This is how
+`mite_http.otel.mite_http_traced` works:
+
+```python
+from mite.otel.config import is_tracing_enabled
+from mite.otel.instrumentation import traced_journey
+
+
+def my_plugin_traced(func):
+    if not is_tracing_enabled():
+        return my_plugin_decorator(func)
+    return traced_journey(my_plugin_decorator(func), "my_plugin")
+```
+
 ## Selective Instrumentation
 
 You can mix traced and untraced journeys in the same scenario to optimize performance:
 
 ```python
-from mite.otel import mite_http_traced
+from mite_http.otel import mite_http_traced
 from mite_http import mite_http
 
 # This journey will be fully traced (journey, transactions, HTTP requests)
@@ -276,7 +295,7 @@ The tracing infrastructure uses lazy patching - it only activates when the first
 The most effective way to reduce overhead is to only trace critical journeys:
 
 ```python
-from mite.otel import mite_http_traced
+from mite_http.otel import mite_http_traced
 from mite_http import mite_http
 
 # Trace only 1 in 10 journeys
