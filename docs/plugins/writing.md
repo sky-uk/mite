@@ -225,8 +225,23 @@ def main(argv):
   docopt is what mite itself uses.
 - Global options go **before** the command name and are handled by mite, e.g.
   `mite --log-level=DEBUG grpc-describe localhost:50051`. Everything after it,
-  including `--help`, is yours. (mite's own commands also accept the global
-  options after the command name, because their usage text includes them.)
+  including `--help`, is yours.
+- Or build the command with `mite.cli.command.command`, as mite's own
+  commands and `mite_recorder`'s `mite recorder` are. It parses your usage
+  text together with the global options, sets up logging and the Python path,
+  and reports mite's option errors in one line; the global options then work
+  before or after the command name, and your function gets the parsed options:
+
+  ```python
+  from mite.cli.command import command
+
+  @command(__doc__)
+  def main(opts):
+      describe(opts["SERVICE_ADDRESS"], float(opts["--timeout"]))
+  ```
+
+  Your command's `--help` lists the global options after yours, so leave them
+  out of your usage text.
 - Give your usage text examples, as `mite`'s own commands do. With docopt,
   don't let a line in it start with an option (e.g. a wrapped example):
   docopt reads such a line as another definition of that option.

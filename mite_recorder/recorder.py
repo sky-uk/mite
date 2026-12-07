@@ -2,7 +2,9 @@ import contextlib
 import logging
 import os
 
-from ..utils import pack_msg
+from mite.utils import pack_msg
+
+from .message_types import DATA_CREATED, PURGE_DATA
 
 logger = logging.getLogger(__name__)
 
@@ -16,10 +18,8 @@ class Recorder:
     Args:
         target_dir: Directory to write to (default ``recorder_data``).
 
-    Example::
-
-        mite receiver --in-socket=tcp://duplicator:14306 \\
-            --processor='mite.processors.recorder:Recorder("recorder_data")'
+    Run it with ``mite recorder``, or add it to a test with
+    ``--processor=mite_recorder:Recorder``.
     """
 
     def __init__(self, target_dir=None):
@@ -33,9 +33,10 @@ class Recorder:
     def process_message(self, msg):
         if "type" in msg and "name" in msg and msg["name"] is not None:
             msg_file = os.path.join(self._target_dir, msg["name"] + ".msgpack")
-            if msg["type"] == "data_created":
-                open(msg_file, "ab").write(pack_msg(msg["data"]))
-            elif msg["type"] == "purge_data":
+            if msg["type"] == DATA_CREATED:
+                with open(msg_file, "ab") as f:
+                    f.write(pack_msg(msg["data"]))
+            elif msg["type"] == PURGE_DATA:
                 try:
                     os.remove(msg_file)
                 except FileNotFoundError:

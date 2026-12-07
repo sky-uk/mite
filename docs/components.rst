@@ -75,7 +75,6 @@ arguments, which are parsed rather than evaluated:
 
    mite receiver --in-socket=tcp://127.0.0.1:14303 \
        --processor='mite.processors.collector:Collector("mite-logs", roll_after=10000)' \
-       --processor='mite.processors.recorder:Recorder("recorder_data")' \
        --processor=my_tests.processors:PrintProcessor
 
 A processor has a ``process_message(message)`` method, given each message
@@ -91,7 +90,9 @@ receiver stops (on SIGINT or SIGTERM).  The test commands take the same
        def process_message(self, message):
            print(message)
 
-mite has two processors: the collector and the recorder.
+mite has one processor of its own, the collector.  Plugins can provide
+others, which are used the same way: ``mite_recorder`` keeps the test data
+that data creation journeys create (see :doc:`plugins/recorder`).
 
 Collector
 ~~~~~~~~~
@@ -115,23 +116,6 @@ To keep up with more messages, run several receivers with collectors on
 the same duplicator out socket: the messages are shared between them.
 Give each its own ``target_dir``, or they overwrite each otherʼs files.
 
-.. _recorder-component:
-
-Recorder
-~~~~~~~~
-
-``mite.processors.recorder:Recorder`` keeps the test data that
-:ref:`data creation scenarios <data-creation-scenarios>` create, for
-datapools to read in later tests:
-
-.. code-block:: python
-
-   Recorder(target_dir="recorder_data")
-
-The ``data`` of each ``data_created`` message is appended to
-``<target_dir>/<name>.msgpack``, and a ``purge_data`` message deletes that
-file.  The files are msgpack; read them in a datapool, or with ``mite cat``.
-
 Configuring processors in code
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -147,7 +131,6 @@ that returns the processor and name it, without arguments:
    import msgpack
 
    from mite.processors.collector import Collector
-   from mite.processors.recorder import Recorder
 
 
    def _is_error(raw):
@@ -159,15 +142,15 @@ that returns the processor and name it, without arguments:
        return Collector("error-logs", filter_fn=_is_error, use_json=True)
 
 
-   def recorder():
+   def all_logs():
        # A directory from the environment, e.g. set by the deployment
-       return Recorder(os.environ.get("RECORDER_DIR", "recorder_data"))
+       return Collector(os.environ.get("LOG_DIR", "collector_data"))
 
 .. code-block:: sh
 
    mite receiver --in-socket=tcp://duplicator:14303 \
        --processor=my_tests.receivers:error_logs \
-       --processor=my_tests.receivers:recorder
+       --processor=my_tests.receivers:all_logs
 
 The same works with the test commands' ``--processor``.  It also avoids
 quoting: a bare ``module:attribute`` needs none, which helps where the
