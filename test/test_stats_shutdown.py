@@ -65,7 +65,7 @@ def test_mite_stats_sends_everything_before_exiting(tmp_path, sig):
         "stats",
         f"--stats-in-socket=tcp://127.0.0.1:{stats_in}",
         f"--stats-out-socket=tcp://127.0.0.1:{stats_out}",
-        "--stats-include-processors=mite",
+        "--stats-processors=mite",
     )
     try:
         # The first message after the 0.25s dump interval flushes; the second

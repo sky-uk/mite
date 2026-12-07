@@ -145,7 +145,7 @@ STATS = (
 
 Register stats that most tests don't need under `mite_stats_opt_in` instead
 of `mite_stats`; they're only aggregated when named in
-`--stats-include-processors`. You can also add a new kind of stat. See
+`--stats-processors`. You can also add a new kind of stat. See
 {doc}`../stats` for matchers, extractors and custom stat types.
 
 ## Benchmark requests

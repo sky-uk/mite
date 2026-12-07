@@ -94,14 +94,9 @@ def run_receiver_until_stopped(receiver):
         loop.close()
 
 
-def stats_processor_filters(opts):
-    """The (include, exclude) lists of stats processor names from
-    --stats-include-processors and --stats-exclude-processors; None where
-    the option isn't given."""
-    include = opts.get("--stats-include-processors")
-    exclude = opts.get("--stats-exclude-processors")
-    return (
-        None if include is None else include.split(","),
-        None if exclude is None else exclude.split(","),
-    )
+def stats_processors(opts):
+    """The stats processor names in --stats-processors; None, meaning the
+    default set, without it."""
+    names = [name for name in (opts.get("--stats-processors") or "").split(",") if name]
+    return names or None
 

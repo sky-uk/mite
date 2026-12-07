@@ -239,7 +239,7 @@ def test_mite_stats_sends_to_the_socket_and_flushes_when_stopped():
 
     receiver.run = run
     sender = mock.Mock()
-    opts = {"--stats-include-processors": "mite", "--stats-exclude-processors": None}
+    opts = {"--stats-processors": "mite"}
     with mock.patch.object(cli_stats, "_create_receiver", return_value=receiver), \
             mock.patch.object(cli_stats, "_create_sender", return_value=sender):
         cli_stats.stats(opts)

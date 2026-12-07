@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from mite.cli.influxdb import influxdb_init
 from mite.stats import Counter, Gauge, extractor
 
@@ -112,11 +114,20 @@ def test_influxdb_init_only_the_named_processors():
     writer_instance.write_points.return_value = future
     opts = {
         "URL": ["influxdb3://h/db"],
-        "--stats-include-processors": "mite,mite_http",
-        "--stats-exclude-processors": None,
+        "--stats-processors": "mite,mite_http",
     }
     with patch("mite.cli.influxdb.load_stats_entry_points", return_value=[]) as load, patch(
         "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
     ), patch("mite.stats_outputs.influxdb.influxdb_backend"):
         assert influxdb_init(opts) == 0
-    load.assert_called_once_with(include=["mite", "mite_http"], exclude=None)
+    load.assert_called_once_with(include=["mite", "mite_http"])
+
+
+@pytest.mark.parametrize(
+    "value, names",
+    [(None, None), ("", None), ("mite,mite_http", ["mite", "mite_http"])],
+)
+def test_stats_processors_option(value, names):
+    from mite.cli.common import stats_processors
+
+    assert stats_processors({"--stats-processors": value}) == names

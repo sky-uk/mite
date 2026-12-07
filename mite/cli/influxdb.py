@@ -9,8 +9,7 @@ Arguments:
     URL  An InfluxDB stats output URL, as given to --stats-output (see docs/influxdb.md)
 
 Options:
-    --stats-include-processors=PROCESSORS  Stats processor names to include, comma separated
-    --stats-exclude-processors=PROCESSORS  Stats processor names to exclude, comma separated
+    --stats-processors=NAMES  The plugins whose stats to create, comma separated, as for mite stats
 
 Examples:
     mite influxdb init influxdb3://influx:8181/mite
@@ -23,7 +22,7 @@ from mite.stats import load_stats_entry_points
 from mite.stats_outputs import OutputURL
 
 from .command import command
-from .common import stats_processor_filters
+from .common import stats_processors
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +33,7 @@ def influxdb_init(opts):
     # cost just to register this one subcommand.
     from mite.stats_outputs.influxdb import InfluxdbWriter, influxdb_backend, influxdb_init_points
 
-    include, exclude = stats_processor_filters(opts)
-    all_stats = load_stats_entry_points(include=include, exclude=exclude)
+    all_stats = load_stats_entry_points(include=stats_processors(opts))
     # An empty dump per stat gives each one's type and labels, so the points
     # use the same schema as real data (including custom stat types)
     dumps = [stat.aggregation_class(stat).dump() for stat in all_stats]
