@@ -225,7 +225,11 @@ def main(argv):
   docopt is what mite itself uses.
 - Global options go **before** the command name and are handled by mite, e.g.
   `mite --log-level=DEBUG grpc-describe localhost:50051`. Everything after it,
-  including `--help`, is yours.
+  including `--help`, is yours. (mite's own commands also accept the global
+  options after the command name, because their usage text includes them.)
+- Give your usage text examples, as `mite`'s own commands do. With docopt,
+  don't let a line in it start with an option (e.g. a wrapped example):
+  docopt reads such a line as another definition of that option.
 - `mite --help` lists the commands installed plugins add.
 - mite's own commands always win: a plugin command with the same name as one
   of them is never run.
