@@ -148,3 +148,54 @@ def test_receiver_command_bad_processor_is_a_one_line_error():
     with mock.patch("mite.cli.command.configure_python_path"), pytest.raises(SystemExit) as exit_:
         cli_receiver.main(["receiver", "--in-socket=tcp://h:1", "--processor=mite.collector:Collector(dir=x)"])
     assert exit_.value.code.startswith("mite: --processor 'mite.collector:Collector(dir=x)': arguments must be literals")
+
+
+def _test_opts(**opts):
+    return {"--benchmark": None, "--hide-constant-logs": True, "--processor": [], "--stats-output": [], **opts}
+
+
+def test_test_mode_adds_processors_to_the_built_ins(plugin):
+    from mite.cli import test as cli_test
+    from mite.logoutput import DebugMessageOutput, MsgOutput, RequestStatsOutput
+
+    receiver = cli_test.DirectReciever()
+    request_stats, processors = cli_test._setup_processors(
+        receiver, _test_opts(**{"--processor": ['fake_processors:Raw(prefix=b">")']})
+    )
+    assert [type(p) for p in processors] == [DebugMessageOutput, RequestStatsOutput, MsgOutput, plugin.Raw]
+    assert processors[1] is request_stats
+    receiver.recieve({"type": "x"})
+    assert processors[3].seen and processors[3].seen[0].startswith(b">")
+
+
+def test_scenario_sender_is_the_in_process_receiver(monkeypatch):
+    from mite.cli import test as cli_test
+
+    # scenario test gives the scenario the receiver its processors listen to
+    run = mock.Mock()
+    monkeypatch.setattr(cli_test, "test_scenarios", run)
+    monkeypatch.setattr(cli_test, "_create_config_manager", mock.Mock())
+    get_scenario = mock.Mock(return_value=[])
+    monkeypatch.setattr(cli_test, "_get_scenario_with_kwargs", get_scenario)
+    cli_test.scenario_test_cmd({"SCENARIO_SPEC": "pkg.mod:scenario"})
+    make_scenarios = run.call_args.args[2]
+    receiver = cli_test.DirectReciever()
+    make_scenarios(receiver)
+    assert get_scenario.call_args.args[2] is receiver
+
+    # and what it sends reaches them, like the journeys' messages
+    seen = []
+    receiver.add_listener(seen.append)
+    receiver.send({"type": "tc_latency", "value": 50})
+    assert seen == [{"type": "tc_latency", "value": 50}]
+
+
+def test_msg_output_leaves_the_message_for_other_processors(caplog):
+    import logging
+
+    from mite.logoutput import MsgOutput
+
+    message = {"type": "error", "time": 1.0, "stacktrace": "tb", "message": "m", "ex_type": "E"}
+    with caplog.at_level(logging.DEBUG):
+        MsgOutput().process_message(message)
+    assert message == {"type": "error", "time": 1.0, "stacktrace": "tb", "message": "m", "ex_type": "E"}

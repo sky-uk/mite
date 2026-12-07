@@ -13,6 +13,7 @@ Examples:
 """
 
 import json
+import os
 import sys
 from datetime import datetime
 
@@ -52,11 +53,16 @@ def cat(opts):
         unpacker = msgpack.Unpacker(
             file_in, use_list=False, raw=False, strict_map_key=False
         )
-        for row in unpacker:
-            if opts["--prettify-timestamps"]:
-                prettify_timestamps(row)
-            json.dump(row, sys.stdout, cls=BytesEncoder)
-            sys.stdout.write("\n")
+        try:
+            for row in unpacker:
+                if opts["--prettify-timestamps"]:
+                    prettify_timestamps(row)
+                json.dump(row, sys.stdout, cls=BytesEncoder)
+                sys.stdout.write("\n")
+            sys.stdout.flush()
+        except BrokenPipeError:
+            # The reader stopped early, e.g. head; stop quietly
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def uncat(opts):

@@ -14,11 +14,6 @@ TXN_B = "Fetch profile"
 NESTED = "Login :: Fetch token"
 
 
-def test_journey_logging():
-    assert RequestStatsOutput({"--journey-logging": ""})._journey_logging is True
-    assert RequestStatsOutput({})._journey_logging is False
-
-
 def _http(transaction, total_time, size=0, journey="pkg.mod:journey"):
     return {
         "type": "http_metrics",
@@ -41,7 +36,7 @@ TXN_BENCHMARK = json.dumps(
 
 
 def _stats(benchmark=None, messages=()):
-    h = RequestStatsOutput({"--benchmark": benchmark} if benchmark else {})
+    h = RequestStatsOutput(benchmark=benchmark)
     for msg in messages:
         h.process_message(msg)
     h.finalise()
@@ -119,12 +114,6 @@ def test_errors_counted_per_transaction():
     assert h.transaction_stats[TXN_A].error_total == 1
 
 
-def test_journey_logging_still_counts_errors_per_journey():
-    h = RequestStatsOutput({"--journey-logging": ""})
-    h.process_message({"type": "error", "journey": "pkg.mod:j", "transaction": TXN_A})
-    assert h._error_journeys == {"pkg.mod:j": 1}
-
-
 def test_missing_transaction_has_empty_stats():
     h = _stats(json.dumps({"Never run": {"p90": 100}}), MESSAGES)
     assert h.transaction_stats["Never run"].req_total == 0
@@ -143,6 +132,6 @@ def test_small_samples(samples):
 
 
 def test_pct_formats_exact_index():
-    h = RequestStatsOutput({})
+    h = RequestStatsOutput()
     h._global.recent_resp_times.extend([0.1, 0.2, 0.3])
     assert h._pct(50) == "0.200000"

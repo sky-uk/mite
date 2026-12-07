@@ -211,16 +211,13 @@ def test_test_mode_sends_to_all_outputs_through_one_aggregator():
     outputs = [mock.Mock(), mock.Mock()]
     receiver = cli_test.DirectReciever()
     opts = {
-        "--collector-dir": "unused",
-        "--collector-roll": "1",
-        "--recorder-dir": "unused",
-        "--message-processors": "",
+        "--benchmark": None,
+        "--hide-constant-logs": True,
+        "--processor": [],
         "--stats-output": ["a", "b"],
     }
-    with mock.patch.object(cli_test, "Collector"), mock.patch.object(
-        cli_test, "Recorder"
-    ), mock.patch.object(cli_test, "load_stats_outputs", return_value=outputs) as load:
-        processors = cli_test._setup_msg_processors(receiver, opts)
+    with mock.patch.object(cli_test, "load_stats_outputs", return_value=outputs) as load:
+        _, processors = cli_test._setup_processors(receiver, opts)
 
     load.assert_called_once_with(["a", "b"], opts)
     aggregators = [p for p in processors if isinstance(p, Aggregator)]
