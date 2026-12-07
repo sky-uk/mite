@@ -7,13 +7,17 @@ import ujson
 from pytest_httpserver.httpserver import HandlerType
 from werkzeug.wrappers import Response
 
-from mite.__main__ import _controller_log_end, _controller_log_start
-from mite.__main__ import controller as main_controller
-from mite.__main__ import duplicator as main_duplicator
-from mite.__main__ import runner as main_runner
+from mite.cli import runner
+from mite.cli.controller import _controller_log_end, _controller_log_start
+from mite.cli.controller import main as controller
+from mite.cli.duplicator import duplicator as main_duplicator
 from mite.config import ConfigManager
 from mite.controller import Controller
 from mite.scenario import ScenarioManager, StopVolumeModel
+
+# The commands without their command line parsing, taking an opts dict
+main_controller = controller.__wrapped__
+main_runner = runner.main.__wrapped__
 
 TESTNAME = "unit_test_name"
 
@@ -58,7 +62,7 @@ def test_controller_log_end(httpserver):
 
 # TODO: a proper mini-integration test for the logging webhook (to assure it's
 # called at both beginning and end).  I haven't yet figured out how to get the
-# controller stuff in __main__.py to work properly without hanging, which is
+# controller command to work properly without hanging, which is
 # a prerequisite of this
 
 
@@ -109,7 +113,7 @@ def test_controller_report():
     runner.start()
     duplicator = Process(target=main_duplicator, args=(opts,))
     duplicator.start()
-    with mock.patch("mite.__main__._create_sender", return_value=ds):
+    with mock.patch("mite.cli.controller._create_sender", return_value=ds):
         main_controller(opts)
     runner.terminate()
     duplicator.terminate()

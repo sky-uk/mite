@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch, AsyncMock
 
 from docopt import docopt
 
-import mite.__main__ as main
 import mite.cli.collector as cli_collector
+from mite.cli.command import full_usage
 from mite.collector import Collector
 from mite.utils import pack_msg
 
@@ -117,7 +117,7 @@ def test_use_json():
 
 
 def test_collector_cli_defaults():
-    opts = docopt(main.__doc__, ["collector"])
+    opts = docopt(full_usage(cli_collector.main.usage), ["collector"])
     with patch("asyncio.get_event_loop"), patch(
         "mite.cli.collector._collector_receiver"
     ) as receiver_mock:
@@ -131,7 +131,7 @@ def test_collector_cli_defaults():
 
 
 def test_collector_cli_use_json():
-    opts = docopt(main.__doc__, ["collector", "--collector-use-json"])
+    opts = docopt(full_usage(cli_collector.main.usage), ["collector", "--collector-use-json"])
     with patch("asyncio.get_event_loop"), patch(
         "mite.cli.collector._collector_receiver"
     ) as receiver_mock:
@@ -146,7 +146,7 @@ def foo():
 
 
 def test_collector_cli_filter():
-    opts = docopt(main.__doc__, ["collector", "--collector-filter=test_collector:foo"])
+    opts = docopt(full_usage(cli_collector.main.usage), ["collector", "--collector-filter=test_collector:foo"])
     with patch("asyncio.get_event_loop"), patch(
         "mite.cli.collector._collector_receiver"
     ) as receiver_mock:

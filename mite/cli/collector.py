@@ -1,7 +1,26 @@
+"""\
+Write the messages from a duplicator to rolling files, for later analysis
+with mite cat.
+
+Usage:
+    mite collector [options]
+
+Options:
+    --collector-socket=SOCKET  A duplicator output to read messages from [default: tcp://127.0.0.1:14303]
+    --collector-dir=DIRECTORY  Directory to write to [default: collector_data]
+    --collector-roll=LINES     Messages per file [default: 100000]
+    --collector-filter=SPEC    Function (module:attribute) given each message as raw msgpack bytes; only those it returns true for are kept
+    --collector-use-json       Write JSON lines rather than msgpack
+
+Examples:
+    mite collector --collector-socket=tcp://127.0.0.1:14303 --collector-dir=/data/run1
+"""
+
 import asyncio
 
 from ..collector import Collector
 from ..utils import _msg_backend_module, spec_import
+from .command import command
 
 
 def _collector_receiver(opts):
@@ -26,3 +45,6 @@ def collector(opts):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     loop.run_until_complete(receiver.run())
+
+
+main = command(__doc__)(collector)

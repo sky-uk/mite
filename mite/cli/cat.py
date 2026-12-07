@@ -1,3 +1,17 @@
+"""\
+Print a file of mite messages (msgpack, as the recorder and collector write)
+as JSON, one message per line.
+
+Usage:
+    mite cat [options] MSGPACK_FILE_PATH
+
+Options:
+    --prettify-timestamps  Show unix timestamps as dates
+
+Examples:
+    mite cat --prettify-timestamps collector_data/current | head
+"""
+
 import json
 import sys
 from datetime import datetime
@@ -5,6 +19,19 @@ from datetime import datetime
 import msgpack
 
 from mite.utils import pack_msg
+
+from .command import command
+
+UNCAT_USAGE = """\
+Turn JSON messages, one per line on standard input, back into msgpack on
+standard output: the reverse of mite cat.
+
+Usage:
+    mite uncat [options]
+
+Examples:
+    mite cat messages.msgpack | grep http_metrics | mite uncat > http.msgpack
+"""
 
 
 class BytesEncoder(json.JSONEncoder):
@@ -36,3 +63,7 @@ def uncat(opts):
     for line in sys.stdin.readlines():
         value = json.loads(line)
         sys.stdout.buffer.write(pack_msg(value))
+
+
+main = command(__doc__)(cat)
+uncat_main = command(UNCAT_USAGE)(uncat)
