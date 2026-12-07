@@ -132,6 +132,52 @@ The ``data`` of each ``data_created`` message is appended to
 ``<target_dir>/<name>.msgpack``, and a ``purge_data`` message deletes that
 file.  The files are msgpack; read them in a datapool, or with ``mite cat``.
 
+Configuring processors in code
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``--processor`` arguments can only be literals.  For anything more, such
+as a filter function or a setting computed at start-up, write a function
+that returns the processor and name it, without arguments:
+
+.. code-block:: python
+
+   # my_tests/receivers.py
+   import os
+
+   import msgpack
+
+   from mite.collector import Collector
+   from mite.recorder import Recorder
+
+
+   def _is_error(raw):
+       # The collector's filter is given each message as msgpack bytes
+       return msgpack.unpackb(raw, raw=False).get("type") in ("error", "exception")
+
+
+   def error_logs():
+       return Collector("error-logs", filter_fn=_is_error, use_json=True)
+
+
+   def recorder():
+       # A directory from the environment, e.g. set by the deployment
+       return Recorder(os.environ.get("RECORDER_DIR", "recorder_data"))
+
+.. code-block:: sh
+
+   mite receiver --in-socket=tcp://duplicator:14303 \
+       --processor=my_tests.receivers:error_logs \
+       --processor=my_tests.receivers:recorder
+
+The same works with the test commands' ``--processor``.  It also avoids
+quoting: a bare ``module:attribute`` needs none, which helps where the
+command line passes through another layer, such as a shell ``eval`` in a
+container entrypoint.
+
+A factory can also return your own processor class with any setup it
+needs; it only has to have ``process_message`` and/or
+``process_raw_message``.
+
 Plugin commands
 ---------------
 

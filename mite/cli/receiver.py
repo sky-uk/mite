@@ -25,6 +25,10 @@ Processors:
         Appends the data of each data_created message to <name>.msgpack, and
         deletes that file on purge_data, for datapools to read.
 
+    Arguments can only be literals. For anything more, name a function of
+    your own that returns the processor: --processor=my_tests.receivers:error_logs
+    (see "Configuring processors in code" in docs/components.rst).
+
 Examples:
     # keep every message, and the test data journeys create
     mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.collector:Collector --processor='mite.recorder:Recorder("/data/recorder_data")'
