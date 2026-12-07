@@ -215,8 +215,8 @@ Exact and estimated percentiles
 ``mite scenario test`` and ``mite journey test`` compute two sets of
 response time statistics:
 
-- The console output every 2 seconds, the ``--report`` benchmark report and
-  the ``--*-threshold`` checks are **exact**: they're computed from every
+- The console output every 2 seconds, and the ``--benchmark`` report and
+  limits are **exact**: they're computed from every
   response time, which is kept in memory for the whole run.
 - The stats outputs (``--stats-output``, and ``mite exporter`` in
   distributed runs) report percentiles **estimated** from histogram bins:

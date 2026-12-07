@@ -151,7 +151,7 @@ of `mite_stats`; they're only aggregated when named in
 ## Benchmark requests
 
 The exact statistics behind `mite scenario test` and `mite journey test`
-(the console output, `--report` and the `--*-threshold` checks) count
+(the console output and `--benchmark`'s report and limits) count
 requests by message type. Register yours under `mite_benchmark_requests`, as
 a collection of message type names. Each message of those types is one
 request, and the benchmark reads these fields from it:

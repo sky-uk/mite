@@ -47,12 +47,13 @@ def command(usage):
             opts = docopt.docopt(full_usage(usage), argv=argv)
             setup_logging(opts)
             configure_python_path(opts)
-            # Deferred like the other stats imports; only needed to recognise the error
+            # Deferred like the other stats imports; only needed to recognise the errors
+            from ..benchmark import BenchmarkError
             from ..stats_outputs import StatsOutputError
 
             try:
                 return run(opts)
-            except StatsOutputError as e:
+            except (BenchmarkError, StatsOutputError) as e:
                 sys.exit(f"mite: {e}")
 
         main.usage = usage

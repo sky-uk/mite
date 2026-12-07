@@ -5,9 +5,11 @@ import unittest.mock as mock
 
 import pytest
 
-from mite.logoutput import RequestStatsOutput, _percentile, load_benchmark_request_types
+from mite.benchmark import measure
+from mite.benchmark import percentile as _percentile
+from mite.logoutput import RequestStatsOutput, load_benchmark_request_types
 
-OPTS = {"--benchmark-percentiles": "50:0,99:0", "--hide-constant-logs": True}
+OPTS = {"--benchmark": '{"p50": null, "p99": null}', "--hide-constant-logs": True}
 
 
 def _http(total_time):
@@ -24,9 +26,9 @@ class TestPercentiles:
             for v in values:
                 output.process_message(_http(v))
         output.finalise()
-        report = {p: result for p, _, result in output.percentiles_list_resp_time_store}
-        assert report[99] == pytest.approx(0.397)
-        assert report[99] <= max(values)
+        report = measure(output._global, ["p99"])
+        assert report["p99"] == pytest.approx(397)
+        assert report["p99"] <= max(values) * 1000
         output._global.recent_resp_times = sorted(values)
         assert output._pct(99) == "0.397000"
 
@@ -41,7 +43,7 @@ class TestPercentiles:
 
     def test_no_samples(self):
         assert _percentile([], 50) is None
-        assert RequestStatsOutput(OPTS).percentiles_list_resp_time_store == []
+        assert measure(RequestStatsOutput(OPTS)._global, ["p99"]) == {"p99": None}
 
 
 def test_test_mode_stops_before_running_without_request_stats_output():
