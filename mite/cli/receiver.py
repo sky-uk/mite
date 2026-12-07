@@ -1,7 +1,7 @@
 """\
 Read messages from a duplicator and pass them to processors: to keep them
-(mite.collector:Collector), keep the test data journeys create
-(mite.recorder:Recorder), or do anything else with your own.
+(mite.processors.collector:Collector), keep the test data journeys create
+(mite.processors.recorder:Recorder), or do anything else with your own.
 
 Usage:
     mite receiver [options] --in-socket=SOCKET (--processor=PROCESSOR)...
@@ -16,12 +16,12 @@ Processors:
     dict, and/or a process_raw_message(raw) method, given it as msgpack bytes;
     close() is called, if it has one, when the receiver stops. mite has:
 
-    mite.collector:Collector(target_dir="collector_data", roll_after=100000, filter_fn=None, use_json=False)
+    mite.processors.collector:Collector(target_dir="collector_data", roll_after=100000, filter_fn=None, use_json=False)
         Writes every message to rolling files, for mite cat. filter_fn is a
         function (module:attribute) given each message's bytes; only those it
         returns true for are written.
 
-    mite.recorder:Recorder(target_dir="recorder_data")
+    mite.processors.recorder:Recorder(target_dir="recorder_data")
         Appends the data of each data_created message to <name>.msgpack, and
         deletes that file on purge_data, for datapools to read.
 
@@ -31,10 +31,10 @@ Processors:
 
 Examples:
     # keep every message, and the test data journeys create
-    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.collector:Collector --processor='mite.recorder:Recorder("/data/recorder_data")'
+    mite receiver --in-socket=tcp://duplicator:14303 --processor=mite.processors.collector:Collector --processor='mite.processors.recorder:Recorder("/data/recorder_data")'
 
     # keep only some messages, as JSON
-    mite receiver --in-socket=tcp://duplicator:14303 --processor='mite.collector:Collector(filter_fn="my_tests.filters:errors_only", use_json=True)'
+    mite receiver --in-socket=tcp://duplicator:14303 --processor='mite.processors.collector:Collector(filter_fn="my_tests.filters:errors_only", use_json=True)'
 
     # your own processor
     mite receiver --in-socket=tcp://duplicator:14303 --processor='my_tests.processors:SlowRequestLogger(threshold_ms=500)'

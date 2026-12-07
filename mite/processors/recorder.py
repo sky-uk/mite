@@ -2,7 +2,7 @@ import contextlib
 import logging
 import os
 
-from .utils import pack_msg
+from ..utils import pack_msg
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ class Recorder:
     Example::
 
         mite receiver --in-socket=tcp://duplicator:14306 \\
-            --processor='mite.recorder:Recorder("recorder_data")'
+            --processor='mite.processors.recorder:Recorder("recorder_data")'
     """
 
     def __init__(self, target_dir=None):

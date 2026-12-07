@@ -43,7 +43,7 @@ Test options:
                                    mite runner --help)
     --processor=PROCESSOR          Also pass every message to this processor; repeatable. A class or factory
                                    (module:attribute), optionally called with literal arguments, e.g.
-                                   mite.collector:Collector or 'mite.recorder:Recorder("recorder_data")'.
+                                   mite.processors.collector:Collector or 'mite.processors.recorder:Recorder("recorder_data")'.
                                    See mite receiver --help
     --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
 """
@@ -101,7 +101,7 @@ Examples:
     mite scenario test mite.example:scenario --add-to-config=test_msg:Hello
 
     # also keep every message, for mite cat, and the test data journeys create
-    mite scenario test my_tests.scenarios:checkout --processor=mite.collector:Collector --processor=mite.recorder:Recorder
+    mite scenario test my_tests.scenarios:checkout --processor=mite.processors.collector:Collector --processor=mite.processors.recorder:Recorder
 """
 
 JOURNEY_USAGE = f"""\

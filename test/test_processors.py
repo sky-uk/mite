@@ -8,19 +8,19 @@ import unittest.mock as mock
 import pytest
 
 from mite.cli import receiver as cli_receiver
-from mite.collector import Collector
+from mite.processors.collector import Collector
 from mite.processors import ProcessorError, add_processor, close_processors, load_processor, parse_processor
-from mite.recorder import Recorder
+from mite.processors.recorder import Recorder
 
 
 @pytest.mark.parametrize(
     "text, parsed",
     [
-        ("mite.collector:Collector", ("mite.collector:Collector", (), {})),
-        ("mite.collector:Collector()", ("mite.collector:Collector", (), {})),
+        ("mite.processors.collector:Collector", ("mite.processors.collector:Collector", (), {})),
+        ("mite.processors.collector:Collector()", ("mite.processors.collector:Collector", (), {})),
         (
-            'mite.collector:Collector("data", roll_after=10, use_json=True, filter_fn=None)',
-            ("mite.collector:Collector", ("data",), {"roll_after": 10, "use_json": True, "filter_fn": None}),
+            'mite.processors.collector:Collector("data", roll_after=10, use_json=True, filter_fn=None)',
+            ("mite.processors.collector:Collector", ("data",), {"roll_after": 10, "use_json": True, "filter_fn": None}),
         ),
         ("pkg.mod:make(sizes=[1, 2.5], labels={'a': 'b'})", ("pkg.mod:make", (), {"sizes": [1, 2.5], "labels": {"a": "b"}})),
     ],
@@ -33,11 +33,11 @@ def test_parse_processor(text, parsed):
     "text",
     [
         "collector",
-        "mite.collector:Collector(",
-        "mite.collector:Collector(dir=os.getcwd())",  # not a literal: never evaluated
-        "mite.collector:Collector(*args)",
-        "mite.collector:Collector(**kwargs)",
-        "mite.collector:Collector(x=1) + 1",
+        "mite.processors.collector:Collector(",
+        "mite.processors.collector:Collector(dir=os.getcwd())",  # not a literal: never evaluated
+        "mite.processors.collector:Collector(*args)",
+        "mite.processors.collector:Collector(**kwargs)",
+        "mite.processors.collector:Collector(x=1) + 1",
     ],
 )
 def test_parse_processor_rejects(text):
@@ -108,7 +108,7 @@ def test_close_processors_closes_those_that_can_and_carries_on_after_an_error():
 
 
 def test_collector_filter_given_as_a_spec(tmp_path):
-    collector = load_processor(f'mite.collector:Collector("{tmp_path}", filter_fn="os.path:isabs")')
+    collector = load_processor(f'mite.processors.collector:Collector("{tmp_path}", filter_fn="os.path:isabs")')
     assert collector._filter_fn is os.path.isabs
     collector.close()
 
@@ -125,8 +125,8 @@ def test_receiver_command_wires_processors_and_closes_them(tmp_path):
     argv = [
         "receiver",
         "--in-socket=tcp://duplicator:14303",
-        f'--processor=mite.collector:Collector("{tmp_path}", use_json=True)',
-        f'--processor=mite.recorder:Recorder("{tmp_path / "recorded"}")',
+        f'--processor=mite.processors.collector:Collector("{tmp_path}", use_json=True)',
+        f'--processor=mite.processors.recorder:Recorder("{tmp_path / "recorded"}")',
     ]
     with mock.patch.object(cli_receiver, "_msg_backend_module", return_value=backend), mock.patch.object(
         cli_receiver, "run_receiver_until_stopped"
@@ -146,8 +146,8 @@ def test_receiver_command_wires_processors_and_closes_them(tmp_path):
 
 def test_receiver_command_bad_processor_is_a_one_line_error():
     with mock.patch("mite.cli.command.configure_python_path"), pytest.raises(SystemExit) as exit_:
-        cli_receiver.main(["receiver", "--in-socket=tcp://h:1", "--processor=mite.collector:Collector(dir=x)"])
-    assert exit_.value.code.startswith("mite: --processor 'mite.collector:Collector(dir=x)': arguments must be literals")
+        cli_receiver.main(["receiver", "--in-socket=tcp://h:1", "--processor=mite.processors.collector:Collector(dir=x)"])
+    assert exit_.value.code.startswith("mite: --processor 'mite.processors.collector:Collector(dir=x)': arguments must be literals")
 
 
 def _test_opts(**opts):

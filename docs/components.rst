@@ -74,8 +74,8 @@ arguments, which are parsed rather than evaluated:
 .. code-block:: sh
 
    mite receiver --in-socket=tcp://127.0.0.1:14303 \
-       --processor='mite.collector:Collector("mite-logs", roll_after=10000)' \
-       --processor='mite.recorder:Recorder("recorder_data")' \
+       --processor='mite.processors.collector:Collector("mite-logs", roll_after=10000)' \
+       --processor='mite.processors.recorder:Recorder("recorder_data")' \
        --processor=my_tests.processors:PrintProcessor
 
 A processor has a ``process_message(message)`` method, given each message
@@ -96,7 +96,7 @@ mite has two processors: the collector and the recorder.
 Collector
 ~~~~~~~~~
 
-``mite.collector:Collector`` writes every message to files, for reading
+``mite.processors.collector:Collector`` writes every message to files, for reading
 with ``mite cat``:
 
 .. code-block:: python
@@ -120,7 +120,7 @@ Give each its own ``target_dir``, or they overwrite each otherʼs files.
 Recorder
 ~~~~~~~~
 
-``mite.recorder:Recorder`` keeps the test data that
+``mite.processors.recorder:Recorder`` keeps the test data that
 :ref:`data creation scenarios <data-creation-scenarios>` create, for
 datapools to read in later tests:
 
@@ -146,8 +146,8 @@ that returns the processor and name it, without arguments:
 
    import msgpack
 
-   from mite.collector import Collector
-   from mite.recorder import Recorder
+   from mite.processors.collector import Collector
+   from mite.processors.recorder import Recorder
 
 
    def _is_error(raw):

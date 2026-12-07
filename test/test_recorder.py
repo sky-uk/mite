@@ -3,7 +3,7 @@ import tempfile
 
 import msgpack
 
-from mite.recorder import Recorder
+from mite.processors.recorder import Recorder
 
 data_value = "Data value for the recorder unit test"
 msg_create = {"type": "data_created", "name": "recorder_create_test", "data": data_value}

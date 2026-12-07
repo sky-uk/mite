@@ -341,11 +341,11 @@ Fewer options, each doing more, and help for each command.
   one component that subscribes to a duplicator and does what its
   processors do. `--processor` names a class or factory, optionally called
   with literal arguments (parsed with `ast`, not evaluated):
-  `--processor='mite.collector:Collector("logs", roll_after=10000)'`.
+  `--processor='mite.processors.collector:Collector("logs", roll_after=10000)'`.
   - **`mite collector` and `mite recorder` are removed**, with
     `--collector-dir`, `--collector-roll`, `--collector-filter`,
     `--collector-use-json` and `--recorder-dir`: use the
-    `mite.collector:Collector` and `mite.recorder:Recorder` processors,
+    `mite.processors.collector:Collector` and `mite.processors.recorder:Recorder` processors,
     whose arguments are those settings.
   - **The test commands take `--processor`**, adding to the processors
     they always use (the benchmark's stats and message logging). It
@@ -353,6 +353,9 @@ Fewer options, each doing more, and help for each command.
   - **Test commands no longer collect or record by default.** They wrote
     every message to `collector_data/`, and kept created test data in
     `recorder_data/`; add the processors to do either.
+  - **`mite.collector` and `mite.recorder` move to
+    `mite.processors.collector` and `mite.processors.recorder`**, beside
+    `mite.processors`, which loads processors.
   - `RequestStatsOutput`, `GenericStatsOutput` (and `FinagleStatsOutput`),
     `MsgOutput` and `DebugMessageOutput` take keyword arguments rather
     than the options dict, e.g.
@@ -420,15 +423,16 @@ Fewer options, each doing more, and help for each command.
 | `mite stats --stats-in-socket=S1 --stats-out-socket=S2` | `mite stats --in-socket=S1 --out-socket=S2` |
 | `mite exporter --stats-out-socket=S` | `mite exporter --in-socket=S` |
 | `mite receiver S --processor=P` | `mite receiver --in-socket=S --processor=P` |
-| `mite collector --collector-socket=S --collector-dir=D --collector-roll=N --collector-filter=F --collector-use-json` | `mite receiver --in-socket=S --processor='mite.collector:Collector("D", roll_after=N, filter_fn="F", use_json=True)'` |
-| `mite recorder --recorder-socket=S --recorder-dir=D` | `mite receiver --in-socket=S --processor='mite.recorder:Recorder("D")'` |
+| `mite collector --collector-socket=S --collector-dir=D --collector-roll=N --collector-filter=F --collector-use-json` | `mite receiver --in-socket=S --processor='mite.processors.collector:Collector("D", roll_after=N, filter_fn="F", use_json=True)'` |
+| `mite recorder --recorder-socket=S --recorder-dir=D` | `mite receiver --in-socket=S --processor='mite.processors.recorder:Recorder("D")'` |
 | `mite scenario test ... --message-processors=mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput,X` | `mite scenario test ... --processor=X` |
-| test commands' `--collector-dir=D` (always on) | `--processor='mite.collector:Collector("D")'` (only when wanted) |
-| test commands' `--recorder-dir=D` (always on) | `--processor='mite.recorder:Recorder("D")'` (only when wanted) |
+| test commands' `--collector-dir=D` (always on) | `--processor='mite.processors.collector:Collector("D")'` (only when wanted) |
+| test commands' `--recorder-dir=D` (always on) | `--processor='mite.processors.recorder:Recorder("D")'` (only when wanted) |
 | test commands' `--out-socket` / `--message-socket` | remove it |
 | `--journey-logging` | remove it; see `mite_journey_error_total` |
 | `--memory-tracing` | `MITE_MEMORY_TRACING=60` |
 | `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
+| `from mite.collector import Collector`, `from mite.recorder import Recorder` | `from mite.processors.collector import Collector`, `from mite.processors.recorder import Recorder` |
 
 ## [2.12.0] - 2026-10-27
 
