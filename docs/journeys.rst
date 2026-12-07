@@ -23,7 +23,7 @@ accomplished by **data creation scenarios**.
 
 Firstly, when running a data creation scenario, we need to add miteʼs
 :ref:`recorder <recorder-component>` processor: give
-``--processor=mite.recorder:Recorder`` to ``mite scenario test``, or run
+``--processor=mite.processors.recorder:Recorder`` to ``mite scenario test``, or run
 it in a ``mite receiver`` alongside a distributed test.  This will write
 the data as it is created to a series of `msgpack`_-format files in a
 directory called ``recorder_data``.  These files will become the input

@@ -3,7 +3,7 @@ import os
 import tempfile
 from unittest.mock import Mock
 
-from mite.collector import Collector
+from mite.processors.collector import Collector
 from mite.utils import pack_msg
 
 

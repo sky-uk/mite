@@ -4,7 +4,7 @@ import os
 import time
 from itertools import count
 
-from .utils import spec_import, unpack_msg
+from ..utils import spec_import, unpack_msg
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ class Collector:
     Example::
 
         mite receiver --in-socket=tcp://duplicator:14303 \\
-            --processor='mite.collector:Collector("collector_data", roll_after=10000)'
+            --processor='mite.processors.collector:Collector("collector_data", roll_after=10000)'
     """
 
     def __init__(

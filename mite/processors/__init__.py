@@ -8,8 +8,8 @@ when the command stops.
 ``--processor`` names a class or factory that makes one, as a Python call
 with literal arguments::
 
-    mite.collector:Collector
-    mite.collector:Collector("collector_data", roll_after=100000, use_json=True)
+    mite.processors.collector:Collector
+    mite.processors.collector:Collector("collector_data", roll_after=100000, use_json=True)
 
 Without parentheses it's called with no arguments. The arguments are parsed,
 not evaluated: only literals (strings, numbers, booleans, None, and lists,
@@ -20,7 +20,7 @@ import ast
 import logging
 import re
 
-from .utils import spec_import
+from ..utils import spec_import
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ def parse_processor(text):
     if not match:
         raise ProcessorError(
             f"--processor {text!r}: expected module:attribute, optionally with arguments, "
-            'e.g. mite.collector:Collector(target_dir="collector_data")'
+            'e.g. mite.processors.collector:Collector(target_dir="collector_data")'
         )
     spec, call = match.groups()
     if call is None:
