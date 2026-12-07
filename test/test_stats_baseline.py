@@ -23,8 +23,11 @@ from mite.stats_outputs.prometheus import PrometheusMetrics
 
 EXPECTED_FILE = Path(__file__).parent / "data" / "stats_expected_output.txt"
 
-# Fixed so the output doesn't depend on which optional plugins are installed
-PROCESSORS = ["mite", "mite_http", "mite_http_extended"]
+# Fixed so the output doesn't depend on which optional plugins are installed.
+# mite_http_extended's stats are the same kinds as these; their extraction is
+# tested in test_mite_http.py and their output names below.
+PROCESSORS = ["mite", "mite_http"]
+EXTENDED_PROCESSORS = ["mite_http_extended"]
 FIXED_TIME_NS = 1_700_000_000_000_000_000
 
 
@@ -74,8 +77,8 @@ ROUNDS = [
 ]
 
 
-def _dumps():
-    stats = Aggregator([], include=PROCESSORS)
+def _dumps(processors=PROCESSORS):
+    stats = Aggregator([], include=processors)
     dumps = []
     for messages in ROUNDS:
         for msg in messages:
@@ -107,18 +110,22 @@ def _influx(dumps, include_buckets):
     return _sorted_points(backend.write_points.call_args_list)
 
 
-def _influx_init():
+def _influx_init(processors=PROCESSORS):
     done = Future()
     done.set_result(None)
     writer = mock.Mock()
     writer.return_value.write_points.return_value = done
-    stats = load_stats_entry_points(include=PROCESSORS)
+    stats = load_stats_entry_points(include=processors)
     with mock.patch.object(influxdb, "InfluxdbWriter", writer), \
             mock.patch.object(influxdb, "influxdb_backend"), \
             mock.patch.object(cli_influxdb, "load_stats_entry_points", return_value=stats), \
             mock.patch.object(cli_influxdb, "time_ns", return_value=FIXED_TIME_NS):
         assert cli_influxdb.influxdb_init({"URL": ["influxdb3://h/db"]}) == 0
     return _sorted_points(writer.return_value.write_points.call_args_list)
+
+
+def _is_bucket(point):
+    return point["measurement"].endswith("_bucket")
 
 
 @pytest.fixture(scope="module")
@@ -128,7 +135,8 @@ def actual():
         "dumps": dumps,
         "prometheus": _prometheus(dumps),
         "influx": _influx(dumps, include_buckets=False),
-        "influx_with_buckets": _influx(dumps, include_buckets=True),
+        # Its other points are checked against "influx" below
+        "influx_buckets": [p for p in _influx(dumps, include_buckets=True) if _is_bucket(p)],
         "influx_init": _influx_init(),
     }
     if os.environ.get("MITE_UPDATE_STATS_EXPECTED") == "1":
@@ -143,7 +151,47 @@ def expected():
 
 
 @pytest.mark.parametrize(
-    "section", ["dumps", "prometheus", "influx", "influx_with_buckets", "influx_init"]
+    "section", ["dumps", "prometheus", "influx", "influx_buckets", "influx_init"]
 )
 def test_stats_output_unchanged(actual, expected, section):
     assert actual[section] == expected[section]
+
+
+def test_influx_with_buckets_adds_only_bucket_points():
+    with_buckets = _influx(_dumps(), include_buckets=True)
+    assert [p for p in with_buckets if not _is_bucket(p)] == _influx(_dumps(), include_buckets=False)
+
+
+EXTENDED_HISTOGRAMS = [
+    "mite_http_client_lag_seconds",
+    "mite_http_connect_time_seconds",
+    "mite_http_dns_time_seconds",
+    "mite_http_download_size_bytes",
+    "mite_http_first_byte_time_seconds",
+    "mite_http_posttransfer_time_seconds",
+    "mite_http_pretransfer_time_seconds",
+    "mite_http_queue_time_seconds",
+    "mite_http_tls_time_seconds",
+    "mite_http_upload_size_bytes",
+]
+
+
+def test_extended_http_stats_output_names():
+    dumps = _dumps(EXTENDED_PROCESSORS)
+    prometheus_types = [
+        line.split()[2:] for line in _prometheus(dumps) if line.startswith("# TYPE")
+    ]
+    assert prometheus_types == [[name, "histogram"] for name in EXTENDED_HISTOGRAMS]
+
+    # Only the stats the messages have fields for produce points
+    influx = {(p["measurement"], tuple(sorted(p["tags"]))) for p in _influx(dumps, include_buckets=True)}
+    sent = ["connect_time", "dns_time", "download_size", "tls_time", "upload_size"]
+    assert influx == {
+        (f"{name}{suffix}", tags)
+        for name in EXTENDED_HISTOGRAMS
+        if any(field in name for field in sent)
+        for suffix, tags in (("_summary", ("transaction",)), ("_bucket", ("le", "transaction")))
+    }
+
+    init = [(p["measurement"], p["tags"]) for p in _influx_init(EXTENDED_PROCESSORS)]
+    assert init == [(f"{name}_summary", {"transaction": "__init__"}) for name in EXTENDED_HISTOGRAMS]
