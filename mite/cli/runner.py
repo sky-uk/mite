@@ -8,13 +8,19 @@ Usage:
 Options:
     --controller-socket=SOCKET    The controller's socket [default: tcp://127.0.0.1:14301]
     --message-socket=SOCKET       Duplicator socket to send messages to [default: tcp://127.0.0.1:14302]
-    --runner-max-journeys=NUMBER  Most journeys to run at once; no limit by default
-    --min-loop-delay=SECONDS      Unused [default: 0]
-    --max-loop-delay=SECONDS      Longest wait before asking the controller for more work; it asks sooner when a journey ends [default: 1]
+    --tuning=SETTINGS             Comma separated key=value settings; see below
     --debugging                   Drop into the debugger (pdb) when a journey fails
+
+Tuning:
+    max_journeys    Most journeys to run at once (no limit by default)
+    max_loop_delay  Longest wait, in seconds, before asking the controller for more work; it asks
+                    sooner when a journey ends (default 1)
 
 Examples:
     mite runner --controller-socket=tcp://10.11.12.13:14301 --message-socket=tcp://10.11.12.13:14302
+
+    # run at most 500 journeys at once
+    mite runner --controller-socket=tcp://10.11.12.13:14301 --tuning=max_journeys=500
 
 See also: mite controller --help
 """
@@ -23,7 +29,7 @@ import asyncio
 
 from ..utils import _msg_backend_module
 from .command import command
-from .common import _create_runner, _create_sender
+from .common import RUNNER_TUNING, _create_runner, _create_sender, parse_tuning
 
 
 def _create_runner_transport(opts):
@@ -33,9 +39,10 @@ def _create_runner_transport(opts):
 
 @command(__doc__)
 def main(opts):
+    tuning = parse_tuning(opts["--tuning"], RUNNER_TUNING)
     transport = _create_runner_transport(opts)
     sender = _create_sender(opts)
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
-    loop.run_until_complete(_create_runner(opts, transport, sender.send).run())
+    loop.run_until_complete(_create_runner(tuning, opts["--debugging"], transport, sender.send).run())
     loop.close()

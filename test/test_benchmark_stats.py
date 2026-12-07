@@ -55,7 +55,7 @@ def test_test_mode_stops_before_running_without_request_stats_output():
         cli_test, "_create_runner"
     ) as create_runner:
         with pytest.raises(SystemExit, match="must include mite.logoutput:RequestStatsOutput"):
-            cli_test.test_scenarios("t", {}, [], mock.Mock())
+            cli_test.test_scenarios("t", {"--tuning": None}, [], mock.Mock())
     create_runner.assert_not_called()
 
 

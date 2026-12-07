@@ -8,6 +8,7 @@ from ..config import ConfigManager
 from ..runner import Runner
 from ..scenario import ScenarioManager
 from ..utils import _msg_backend_module, spec_import
+from .command import CommandError
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +24,44 @@ def _create_config_manager(opts):
     return config_manager
 
 
-def _create_scenario_manager(opts):
+# --tuning keys: (type, default)
+TUNING = {
+    "spawn_rate": (int, 1000),
+    "max_loop_delay": (float, 1),
+    "delay_start": (float, 0),
+    "max_journeys": (int, None),
+}
+CONTROLLER_TUNING = ("spawn_rate", "max_loop_delay", "delay_start")
+RUNNER_TUNING = ("max_loop_delay", "max_journeys")
+
+
+def parse_tuning(value, keys):
+    """{key: value} from --tuning's "key=value,..." for `keys`, with the
+    defaults for those not given."""
+    tuning = {key: TUNING[key][1] for key in keys}
+    for item in (value or "").split(","):
+        if not item:
+            continue
+        key, sep, text = item.partition("=")
+        if key not in keys:
+            raise CommandError(f"--tuning: unknown setting {key!r}; expected one of {', '.join(keys)}")
+        if not sep:
+            raise CommandError(f"--tuning: {key} needs a value, as {key}=VALUE")
+        type_ = TUNING[key][0]
+        try:
+            tuning[key] = type_(text)
+        except ValueError:
+            raise CommandError(f"--tuning: {key} must be {'a whole number' if type_ is int else 'a number'}, got {text!r}") from None
+        if tuning[key] < 0:
+            raise CommandError(f"--tuning: {key} must not be negative")
+    return tuning
+
+
+def _create_scenario_manager(tuning):
     return ScenarioManager(
-        start_delay=float(opts["--delay-start-seconds"]),
-        period=float(opts["--max-loop-delay"]),
-        spawn_rate=int(opts["--spawn-rate"]),
+        start_delay=tuning["delay_start"],
+        period=tuning["max_loop_delay"],
+        spawn_rate=tuning["spawn_rate"],
     )
 
 
@@ -38,19 +72,13 @@ def _create_sender(opts):
     return sender
 
 
-def _create_runner(opts, transport, msg_sender):
-    loop_wait_max = float(opts["--max-loop-delay"])
-    loop_wait_min = float(opts["--min-loop-delay"])
-    max_work = None
-    if opts["--runner-max-journeys"]:
-        max_work = int(opts["--runner-max-journeys"])
+def _create_runner(tuning, debug, transport, msg_sender):
     return Runner(
         transport,
         msg_sender,
-        loop_wait_min=loop_wait_min,
-        loop_wait_max=loop_wait_max,
-        max_work=max_work,
-        debug=opts["--debugging"],
+        loop_wait_max=tuning["max_loop_delay"],
+        max_work=tuning["max_journeys"],
+        debug=debug,
     )
 
 

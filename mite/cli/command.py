@@ -18,6 +18,10 @@ Global options:
 """
 
 
+class CommandError(Exception):
+    """A mistake on the command line, reported without a traceback."""
+
+
 def full_usage(usage):
     """A command's help text: its own usage, options and examples, then the
     global options."""
@@ -53,7 +57,7 @@ def command(usage):
 
             try:
                 return run(opts)
-            except (BenchmarkError, StatsOutputError) as e:
+            except (BenchmarkError, CommandError, StatsOutputError) as e:
                 sys.exit(f"mite: {e}")
 
         main.usage = usage

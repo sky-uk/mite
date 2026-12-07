@@ -95,17 +95,13 @@ def test_controller_report():
     ds = DummySender()
     opts = {
         "SCENARIO_SPEC": "test_controller:dummy_scenario",
-        '--delay-start-seconds': 0,
-        '--min-loop-delay': 0,
-        '--max-loop-delay': 0,
-        '--spawn-rate': 2000,
+        "--tuning": "delay_start=0,max_loop_delay=0,spawn_rate=2000",
         "--message-backend": "ZMQ",
         "--config": "mite.config:default_config_loader",
         "--add-to-config": (),
         "--controller-socket": "tcp://127.0.0.1:14301",
         "--logging-webhook": None,
         "--message-socket": "tcp://127.0.0.1:14302",
-        "--runner-max-journeys": None,
         "--debugging": None,
         "OUT_SOCKET": (),
     }
