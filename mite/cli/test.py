@@ -20,9 +20,11 @@ from ..utils import pack_msg, spec_import
 from ..volume_model import oneshot_vm
 from .command import command
 from .common import (
+    TUNING,
     _create_config_manager,
     _create_runner,
     _create_scenario_manager,
+    parse_tuning,
     _create_sender,
     _get_scenario_with_kwargs,
 )
@@ -38,11 +40,9 @@ Test options:
     --hide-constant-logs           Don't log the stats every 2 seconds
     --journey-logging              Log the number of errors in each journey
     --stats-output=URL             Also send stats to the output at URL; repeatable (see mite exporter --help)
-    --spawn-rate=NUM_PER_SECOND    Maximum number of journeys started per second [default: 1000]
-    --max-loop-delay=SECONDS       How often, in seconds, the volume models are evaluated [default: 1]
-    --min-loop-delay=SECONDS       Unused [default: 0]
-    --delay-start-seconds=DELAY    Wait before starting [default: 0]
-    --runner-max-journeys=NUMBER   Most journeys to run at once; no limit by default
+    --tuning=SETTINGS              Comma separated key=value settings: spawn_rate, max_loop_delay,
+                                   delay_start and max_journeys (see mite controller --help and
+                                   mite runner --help)
     --message-processors=CLASSES   Classes (module:attribute, comma separated) given every message [default: mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput]
     --collector-dir=DIRECTORY      Directory to write all messages to [default: collector_data]
     --collector-roll=LINES         Messages per collector file [default: 100000]
@@ -240,7 +240,8 @@ async def controller_report(controller, receiver):
 
 
 def test_scenarios(test_name, opts, scenarios, config_manager):
-    scenario_manager = _create_scenario_manager(opts)
+    tuning = parse_tuning(opts["--tuning"], TUNING)
+    scenario_manager = _create_scenario_manager(tuning)
     for journey_spec, datapool, volumemodel in scenarios:
         scenario_manager.add_scenario(journey_spec, datapool, volumemodel)
     controller = Controller(test_name, scenario_manager, config_manager)
@@ -264,7 +265,7 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
 
     tasks = [
         loop.create_task(controller_report(controller, receiver)),
-        loop.create_task(_create_runner(opts, transport, receiver.recieve).run()),
+        loop.create_task(_create_runner(tuning, opts["--debugging"], transport, receiver.recieve).run()),
     ]
 
     if opts["--memory-tracing"]:

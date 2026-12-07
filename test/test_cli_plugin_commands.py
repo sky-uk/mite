@@ -139,3 +139,29 @@ def test_mite_browser_registers_har():
 
     commands = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_commands")}
     assert commands["har"] == "mite_browser.har_to_mite:main"
+
+
+def test_tuning():
+    from mite.cli.common import RUNNER_TUNING, TUNING, parse_tuning
+
+    assert parse_tuning(None, TUNING) == {"spawn_rate": 1000, "max_loop_delay": 1, "delay_start": 0, "max_journeys": None}
+    assert parse_tuning("max_journeys=500,max_loop_delay=0.5", RUNNER_TUNING) == {"max_journeys": 500, "max_loop_delay": 0.5}
+
+
+@pytest.mark.parametrize(
+    "value, message",
+    [
+        ("spawn_rate=10", "unknown setting 'spawn_rate'; expected one of max_loop_delay, max_journeys"),
+        ("max_journeys", "max_journeys needs a value, as max_journeys=VALUE"),
+        ("max_journeys=1.5", "max_journeys must be a whole number, got '1.5'"),
+        ("max_loop_delay=-1", "max_loop_delay must not be negative"),
+    ],
+)
+def test_bad_tuning_is_a_one_line_error(value, message):
+    from mite.cli import runner
+
+    with mock.patch.object(runner, "_create_runner_transport") as transport:
+        with pytest.raises(SystemExit) as exit_:
+            runner.main(["runner", f"--tuning={value}"])
+    assert exit_.value.code == f"mite: --tuning: {message}"
+    transport.assert_not_called()

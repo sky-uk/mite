@@ -14,14 +14,20 @@ Options:
     --message-socket=SOCKET      Duplicator socket to send the controller's messages to [default: tcp://127.0.0.1:14302]
     --config=CONFIG_SPEC         Config loader (module:attribute) [default: mite.config:default_config_loader]
     --add-to-config=KEY:VALUE    Set a config value, in addition to the loaded config; repeatable
-    --spawn-rate=NUM_PER_SECOND  Maximum number of journeys started per second [default: 1000]
-    --max-loop-delay=SECONDS     How often, in seconds, the volume models are evaluated [default: 1]
-    --delay-start-seconds=DELAY  Wait before starting, so runners can connect [default: 0]
+    --tuning=SETTINGS            Comma separated key=value settings; see below
     --logging-webhook=URL        HTTP server to log the test's start and end to; defaults to MITE_LOGGING_URL
+
+Tuning:
+    spawn_rate      Most journeys started per second (default 1000)
+    max_loop_delay  How often, in seconds, the volume models are evaluated (default 1)
+    delay_start     Seconds to wait before starting, so runners can connect (default 0)
 
 Examples:
     # control the runners that connect on port 14301
     mite controller my_tests.scenarios:checkout --controller-socket=tcp://0.0.0.0:14301 --add-to-config=scale_value:0.5
+
+    # start up to 200000 journeys a second
+    mite controller my_tests.scenarios:checkout --tuning=spawn_rate=200000
 
 See also: mite runner --help
 """
@@ -39,9 +45,11 @@ from ..utils import _msg_backend_module
 from .command import command
 from .common import (
     _create_config_manager,
+    CONTROLLER_TUNING,
     _create_scenario_manager,
     _create_sender,
     _get_scenario_with_kwargs,
+    parse_tuning,
 )
 
 logger = logging.getLogger(__name__)
@@ -107,7 +115,7 @@ def _controller_log_end(logging_id, logging_url):
 def main(opts):
     config_manager = _create_config_manager(opts)
     scenario_spec = opts["SCENARIO_SPEC"]
-    scenario_manager = _create_scenario_manager(opts)
+    scenario_manager = _create_scenario_manager(parse_tuning(opts["--tuning"], CONTROLLER_TUNING))
     sender = _create_sender(opts)
     scenarios = _get_scenario_with_kwargs(
         scenario_spec, config_manager, sender
