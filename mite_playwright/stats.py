@@ -1,5 +1,12 @@
 from mite.stats import Counter, Histogram, extractor, matcher_by_type
 
+from .message_types import (
+    PLAYWRIGHT_METRICS,
+    PLAYWRIGHT_NETWORK_RESOURCE_METRICS,
+    PLAYWRIGHT_PAGE_LOAD_METRICS,
+    PLAYWRIGHT_PAINT_METRICS,
+)
+
 _PAGE_LOAD_METRICS = [
     ("dns_lookup_time", "seconds"),
     ("js_onload_time", "seconds"),
@@ -37,7 +44,7 @@ _CUSTOM_METRICS = [
 ]
 
 
-def build_metrics(metrics, matcher, labels):
+def build_metrics(metrics, name, message_type, labels):
     histograms = []
     for metric, unit in metrics:
         bins = [0.0001, 0.001, 0.01, 0.05, 0.1, 0.2, 0.4, 0.8, 1, 2, 4, 8, 16, 32, 64]
@@ -48,8 +55,8 @@ def build_metrics(metrics, matcher, labels):
 
         histograms.append(
             Histogram(
-                name=f"mite_{matcher}_{metric}_{unit}",
-                matcher=matcher_by_type(f"{matcher}_metrics"),
+                name=f"mite_{name}_{metric}_{unit}",
+                matcher=matcher_by_type(message_type),
                 extractor=extractor(labels, metric),
                 bins=bins,
             )
@@ -60,15 +67,18 @@ def build_metrics(metrics, matcher, labels):
 STATS = (
     Counter(
         "mite_playwright_response_total",
-        matcher_by_type("playwright_page_load_metrics"),
+        matcher_by_type(PLAYWRIGHT_PAGE_LOAD_METRICS),
         extractor("test journey transaction".split()),
     ),
-    *build_metrics(_PAGE_LOAD_METRICS, "playwright_page_load", ["transaction"]),
+    *build_metrics(
+        _PAGE_LOAD_METRICS, "playwright_page_load", PLAYWRIGHT_PAGE_LOAD_METRICS, ["transaction"]
+    ),
     *build_metrics(
         _NETWORK_RESOURCE_METRICS,
         "playwright_network_resource",
+        PLAYWRIGHT_NETWORK_RESOURCE_METRICS,
         ["transaction", "resource_path"],
     ),
-    *build_metrics(_PAINT_METRICS, "playwright_paint", ["transaction"]),
-    *build_metrics(_CUSTOM_METRICS, "playwright", ["transaction"]),
+    *build_metrics(_PAINT_METRICS, "playwright_paint", PLAYWRIGHT_PAINT_METRICS, ["transaction"]),
+    *build_metrics(_CUSTOM_METRICS, "playwright", PLAYWRIGHT_METRICS, ["transaction"]),
 )

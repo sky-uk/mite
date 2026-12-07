@@ -54,13 +54,63 @@ Option                                                  Fails the run when
 ======================================================  ===========================================================
 
 Response times are taken from the ``total_time`` of each request, not
-from the duration of the transactions or journeys around them.  What
-counts as a request is registered by plugins: ``mite_http`` registers HTTP
-requests, and ``mite_selenium`` page loads and network resources (see
-:doc:`plugins/writing`).
+from the duration of the transactions or journeys around them.  See
+`What counts as a request`_ for what that is for each plugin, and how
+requests of different kinds are combined.
 
 Percentiles are interpolated linearly between the two nearest response
 times, so they never exceed the slowest response.
+
+What counts as a request
+------------------------
+
+Plugins register which of their messages are requests (see
+:doc:`plugins/writing`).  Each such message is one request, and its
+``total_time`` is one response time.  What that time measures depends on
+the plugin:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 25 45 15
+
+   * - Plugin
+     - Request
+     - ``total_time``
+     - In data transferred
+   * - ``mite_http``
+     - ``http_metrics``: each HTTP request
+     - The whole request, from name lookup and connecting to the last byte
+       received (curl's total time)
+     - Yes (``download_size``)
+   * - ``mite_selenium``
+     - ``selenium_page_load_metrics``: each page load
+     - The whole page load, to the end of the load event (the browser's
+       navigation timing ``duration``)
+     - No
+   * - ``mite_playwright``
+     - ``playwright_page_load_metrics``: each navigation response
+     - The page's main document only, from sending the request to its last
+       byte; not the whole page load
+     - No
+
+``mite_selenium`` and ``mite_playwright`` also register
+``*_network_resource_metrics``, which they don't send themselves but a
+journey can.  A request message without a ``total_time``, which a browser
+plugin sends when the browser has no timings for a page, isn't counted.
+
+How requests are combined:
+
+- **The** ``*`` **row** pools every request of every registered type into one
+  set of response times.  A journey that makes API calls with ``mite_http``
+  and loads pages with ``mite_selenium`` gets one mean, standard deviation
+  and set of percentiles across both, so fast API calls and slow page loads
+  pull each other's figures.  Requests per second count both, too.
+- **Transaction rows** only include the requests made in that transaction
+  (the innermost one, combined across journeys).  To report and check
+  different kinds of request separately, make them in different
+  transactions and configure each one, as in `Per transaction`_.
+- **Errors** are counted from any transaction, whichever plugin raised them;
+  they don't depend on what's registered as a request.
 
 Percentiles and error thresholds
 --------------------------------

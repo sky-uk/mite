@@ -77,7 +77,8 @@ def mite_grpc(func):
 
 Plugins report what happened by sending messages on mite's message bus with
 `ctx.send(message_type, **fields)`; mite adds the time, the current
-transaction and the fields identifying the test and journey. Name your message types once, in your own module, and use the
+transaction and the fields identifying the test and journey. Name your
+message types once, in your own `message_types` module, and use the
 constants both where you send them and in your stats, so they can't drift
 apart:
 
@@ -92,6 +93,27 @@ BENCHMARK_REQUESTS = (GRPC_METRICS,)
 ```python
 ctx.send(GRPC_METRICS, method=method, status=status, total_time=elapsed)
 ```
+
+### Naming
+
+Follow the names the bundled plugins use, so stats and dashboards read the
+same across plugins:
+
+| What | Convention | Examples |
+|---|---|---|
+| Message type | `<plugin>_<what>_metrics`, lower case | `http_metrics`, `selenium_page_load_metrics`, `playwright_paint_metrics` |
+| Time fields | seconds, as floats, ending `_time` | `total_time`, `dns_lookup_time`, `time_to_first_byte` |
+| Size fields | bytes, as integers | `download_size`, `upload_size` |
+| Stat | `mite_<plugin>_<what>_<unit>`; counters end `_total` | `mite_http_response_total`, `mite_http_response_time_seconds`, `mite_http_download_size_bytes` |
+
+`<plugin>` is the protocol or tool without the `mite_` prefix, which keeps
+message types unique across plugins. The fields the benchmark reads are
+fixed; see [Benchmark requests](#benchmark-requests).
+
+Report failures by raising an exception (ideally a `mite.exceptions.MiteError`)
+inside the journey's transaction, rather than with a message type of your
+own: mite turns it into an `error` or `exception` message, which the stats
+and the benchmark already count.
 
 ## Stats
 
@@ -131,8 +153,19 @@ of `mite_stats`; they're only aggregated when named in
 The exact statistics behind `mite scenario test` and `mite journey test`
 (the console output, `--report` and the `--*-threshold` checks) count
 requests by message type. Register yours under `mite_benchmark_requests`, as
-a collection of message type names. Those messages must have a `total_time`
-in seconds, and may have a `download_size` in bytes.
+a collection of message type names. Each message of those types is one
+request, and the benchmark reads these fields from it:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `total_time` | yes | The request's response time, in seconds. A message without one isn't counted (logged once at DEBUG), so leave it out when your timings aren't available rather than sending 0 |
+| `download_size` | no | Bytes received, added to the report's "data transferred" |
+| `transaction` | added by mite | Puts the request in its transaction's row, if that transaction is configured; send it from inside the journey's transaction |
+
+All registered request types share one set of statistics, so document what
+your `total_time` measures (a single call, a whole page load, ...): users
+mixing plugins in one journey need that to read the report. See
+{doc}`../benchmark` for how the benchmark combines them.
 
 ## Stats outputs
 

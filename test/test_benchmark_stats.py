@@ -146,3 +146,36 @@ def test_plugin_whose_dependencies_are_not_installed_is_skipped_quietly():
         assert load_benchmark_request_types() == {"grpc_metrics"}
     logger.warning.assert_not_called()
     assert "mite_selenium (needs selenium)" in logger.info.call_args[0][0]
+
+
+def test_request_without_total_time_is_ignored_not_raised_into_the_journey():
+    # e.g. selenium sends page load metrics with only paint timings when the
+    # browser has no navigation timing; the benchmark has no response time
+    from mite.cli.test import DirectReciever
+
+    output = RequestStatsOutput(OPTS)
+    receiver = DirectReciever()
+    receiver.add_listener(output.process_message)
+    with mock.patch.object(output, "_logger") as logger:
+        receiver.recieve({"type": "http_metrics", "transaction": "t", "first_paint": 0.2})
+        receiver.recieve({"type": "http_metrics", "transaction": "t", "first_paint": 0.3})
+        receiver.recieve(_http(0.5))
+    assert output._req_total == 1
+    logger.debug.assert_called_once()
+
+
+def test_playwright_registers_its_request_types():
+    import importlib.metadata
+    import importlib.util
+    from pathlib import Path
+
+    import mite
+
+    registered = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_benchmark_requests")}
+    assert registered["mite_playwright"] == "mite_playwright.message_types:BENCHMARK_REQUESTS"
+    # mite_playwright itself needs playwright installed, so load just its message types
+    path = Path(mite.__file__).parent.parent / "mite_playwright" / "message_types.py"
+    spec = importlib.util.spec_from_file_location("_playwright_message_types", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.BENCHMARK_REQUESTS == ("playwright_page_load_metrics", "playwright_network_resource_metrics")

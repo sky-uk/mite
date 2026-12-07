@@ -128,7 +128,8 @@ and a core that no longer imports or names any plugin.
   - `FinagleStatsOutput` moves to `mite_finagle.logoutput`.
   - `mite.stats.DEFAULT_EXCLUDED_PROCESSORS` is replaced by the
     `mite_stats_opt_in` entry point group.
-  - `mite_selenium.stats.build_metrics` takes the message type explicitly:
+  - `mite_selenium.stats.build_metrics` and `mite_playwright.stats.build_metrics`
+    take the message type explicitly:
     `build_metrics(metrics, name, message_type, labels)`.
 - Removed `mite.influxdb_processor`, `mite.web` (now `mite.stats_outputs`),
   and the `packaging` dependency.
@@ -145,7 +146,8 @@ and a core that no longer imports or names any plugin.
 - Custom stat types: subclass `Stat` and `StatAggregation`.
 - Message type names: core types (`ERROR`, `EXCEPTION`, `ERRORS`) in
   `mite.message_types`, and each plugin's own in its `message_types` module
-  (`mite_http.message_types.HTTP_METRICS`, ...), used by the code that
+  (`mite_http.message_types.HTTP_METRICS`,
+  `mite_playwright.message_types.PLAYWRIGHT_PAGE_LOAD_METRICS`, ...), used by the code that
   sends them, the stats that match them and the benchmark.
 - `close()` on the zmq and nanomsg `Sender`s. The zmq one waits at most 1s
   for queued messages to reach a peer, instead of zmq's default of forever.
@@ -171,6 +173,11 @@ and a core that no longer imports or names any plugin.
   Naming one in `--stats-include-processors` still warns, as does a plugin
   that fails to import for another reason.
 
+- The benchmark counts `mite_playwright` page loads (and network resources a
+  journey sends) as requests, as it does `mite_selenium`'s. Their
+  `total_time` is the page's main document only, from request to last byte;
+  see "What counts as a request" in `docs/benchmark.rst`, which also explains
+  how requests from different plugins are combined.
 - The docker-compose service is renamed from `prometheus_exporter` to
   `exporter` (`docker/docker_compose.yml`), and runs
   `mite exporter --stats-output=prometheus://0.0.0.0:9301`;
@@ -188,6 +195,10 @@ and a core that no longer imports or names any plugin.
 - `mite ... test` without `RequestStatsOutput` in `--message-processors`
   ran to the end and then crashed; it now stops before starting, with a
   clear message.
+- A request message without a `total_time` (which `mite_selenium` sends when
+  the browser has paint but no navigation timings) raised a `KeyError` in the
+  benchmark, and in `mite ... test` that surfaced in the journey as an
+  exception. It's now not counted, logged once at DEBUG.
 - `mite influxdb init` includes custom stat types, and a stat with an
   unknown dump type is skipped with an error instead of crashing the output.
 
@@ -207,7 +218,7 @@ and a core that no longer imports or names any plugin.
 | `--message-processors=mite.logoutput:FinagleStatsOutput` | `--message-processors=mite_finagle.logoutput:FinagleStatsOutput` |
 | a plugin name in `DEFAULT_EXCLUDED_PROCESSORS` | register it under `[project.entry-points.mite_stats_opt_in]` |
 | Prometheus scraping the compose service `prometheus_exporter:9301` | `exporter:9301` |
-| `build_metrics(metrics, "selenium_page_load", labels)` | `build_metrics(metrics, "selenium_page_load", SELENIUM_PAGE_LOAD_METRICS, labels)` |
+| `build_metrics(metrics, "selenium_page_load", labels)` | `build_metrics(metrics, "selenium_page_load", SELENIUM_PAGE_LOAD_METRICS, labels)` (likewise for `mite_playwright`) |
 
 ## 3.0.0
 

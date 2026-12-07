@@ -118,6 +118,7 @@ mite_http_extended = "mite_http.stats:EXTENDED_HTTP_STATS"
 [project.entry-points.mite_benchmark_requests]
 mite_http = "mite_http.message_types:BENCHMARK_REQUESTS"
 mite_selenium = "mite_selenium.message_types:BENCHMARK_REQUESTS"
+mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
 
 [project.entry-points.mite_commands]
 har = "mite_browser.har_to_mite:main"

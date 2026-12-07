@@ -298,6 +298,7 @@ class GenericStatsOutput:
         self._scenarios_completed_time = 0
         self._global = _StatsBucket()
         self._error_journeys = defaultdict(int)
+        self._without_total_time = set()
         # TODO: decide whether a transaction's percentiles should stand alone
         # (current behaviour) or be merged over the "*" percentiles.
         self._run_spec, self._transaction_specs = load_benchmark_percentiles(
@@ -387,13 +388,27 @@ class GenericStatsOutput:
         if self._start_t + self._period < t:
             self._end_period(t)
         if msg_type in self.message_types:
+            total_time = message.get("total_time")
+            if total_time is None:
+                self._ignore_without_total_time(msg_type)
+                return
             for bucket in self._buckets_for(message):
-                bucket.add_response(message["total_time"], message.get("download_size", 0))
+                bucket.add_response(total_time, message.get("download_size", 0))
         elif msg_type in ERRORS:
             for bucket in self._buckets_for(message):
                 bucket.add_error()
             if self._journey_logging:
                 self._error_journeys[message.get("journey")] += 1
+
+    def _ignore_without_total_time(self, msg_type):
+        # A plugin may send a request message without a total_time when the
+        # timings it needs aren't available. It isn't counted, rather than
+        # raising into the journey that sent it.
+        if msg_type not in self._without_total_time:
+            self._without_total_time.add(msg_type)
+            self._logger.debug(
+                f"Not counting {msg_type} messages without a total_time as requests"
+            )
 
     @property
     def transaction_stats(self):
