@@ -128,6 +128,8 @@ and a core that no longer imports or names any plugin.
   - `FinagleStatsOutput` moves to `mite_finagle.logoutput`.
   - `mite.stats.DEFAULT_EXCLUDED_PROCESSORS` is replaced by the
     `mite_stats_opt_in` entry point group.
+  - `mite_selenium.stats.build_metrics` takes the message type explicitly:
+    `build_metrics(metrics, name, message_type, labels)`.
 - Removed `mite.influxdb_processor`, `mite.web` (now `mite.stats_outputs`),
   and the `packaging` dependency.
 
@@ -141,6 +143,12 @@ and a core that no longer imports or names any plugin.
   `--stats-include-processors`; `mite_http_extended` moves there) and
   `mite_commands` (new `mite` commands, listed by `mite --help`).
 - Custom stat types: subclass `Stat` and `StatAggregation`.
+- Message type names: core types (`ERROR`, `EXCEPTION`, `ERRORS`) in
+  `mite.message_types`, and each plugin's own in its `message_types` module
+  (`mite_http.message_types.HTTP_METRICS`, ...), used by the code that
+  sends them, the stats that match them and the benchmark.
+- `close()` on the zmq and nanomsg `Sender`s. The zmq one waits at most 1s
+  for queued messages to reach a peer, instead of zmq's default of forever.
 - `mite influxdb init` takes `--stats-include-processors` and
   `--stats-exclude-processors`, to initialise only the stats a test uses.
 - `mite.otel.traced_journey`, for plugins' traced journey decorators.
@@ -162,6 +170,11 @@ and a core that no longer imports or names any plugin.
   a warning per plugin on every stats load and every `mite ... test` run.
   Naming one in `--stats-include-processors` still warns, as does a plugin
   that fails to import for another reason.
+
+- The docker-compose service is renamed from `prometheus_exporter` to
+  `exporter` (`docker/docker_compose.yml`), and runs
+  `mite exporter --stats-output=prometheus://0.0.0.0:9301`;
+  `prometheus/prometheus_config_docker.yml` scrapes `exporter:9301`.
 
 ##### Fixed
 
@@ -193,6 +206,8 @@ and a core that no longer imports or names any plugin.
 | `--message-processors=...mite.logoutput:HttpStatsOutput...` | `--message-processors=...mite.logoutput:RequestStatsOutput...` |
 | `--message-processors=mite.logoutput:FinagleStatsOutput` | `--message-processors=mite_finagle.logoutput:FinagleStatsOutput` |
 | a plugin name in `DEFAULT_EXCLUDED_PROCESSORS` | register it under `[project.entry-points.mite_stats_opt_in]` |
+| Prometheus scraping the compose service `prometheus_exporter:9301` | `exporter:9301` |
+| `build_metrics(metrics, "selenium_page_load", labels)` | `build_metrics(metrics, "selenium_page_load", SELENIUM_PAGE_LOAD_METRICS, labels)` |
 
 ## 3.0.0
 
