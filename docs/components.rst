@@ -67,21 +67,31 @@ Receiver and processors
 -----------------------
 
 ``mite receiver`` reads the messages from one of the duplicatorʼs out
-sockets and passes them to **processors**.  Each ``--processor`` names a
-class or factory (``module:attribute``), optionally called with literal
-arguments, which are parsed rather than evaluated:
+sockets and passes them to a **processor**: by default the collector,
+which keeps them in files.  ``--processor`` names another, as a class or
+factory (``module:attribute``), optionally called with literal arguments,
+which are parsed rather than evaluated:
 
 .. code-block:: sh
 
+   # the collector, with its defaults: like mite collector before 4.0
+   mite receiver --in-socket=tcp://127.0.0.1:14303
+
    mite receiver --in-socket=tcp://127.0.0.1:14303 \
-       --processor='mite.processors.collector:Collector("mite-logs", roll_after=10000)' \
-       --processor=my_tests.processors:PrintProcessor
+       --processor='mite.processors.collector:Collector("mite-logs", roll_after=10000)'
+
+   mite receiver --in-socket=tcp://127.0.0.1:14307 --processor=my_tests.processors:PrintProcessor
+
+**Each receiver runs one processor.**  For more than one, run more than one
+receiver, each on its own duplicator out socket (or sharing one, if they
+should share the messages; see below).
 
 A processor has a ``process_message(message)`` method, given each message
 as a dict, and/or a ``process_raw_message(raw)`` method, given it as
 msgpack bytes.  If it has a ``close()`` method, thatʼs called when the
 receiver stops (on SIGINT or SIGTERM).  The test commands take the same
-``--processor`` option, adding to the processors they always use.
+``--processor`` option, adding to the processors they always use; there
+it's repeatable, as a test runs in one process.
 
 .. code-block:: python
 
@@ -148,9 +158,8 @@ that returns the processor and name it, without arguments:
 
 .. code-block:: sh
 
-   mite receiver --in-socket=tcp://duplicator:14303 \
-       --processor=my_tests.receivers:error_logs \
-       --processor=my_tests.receivers:all_logs
+   mite receiver --in-socket=tcp://duplicator:14303 --processor=my_tests.receivers:error_logs
+   mite receiver --in-socket=tcp://duplicator:14307 --processor=my_tests.receivers:all_logs
 
 The same works with the test commands' ``--processor``.  It also avoids
 quoting: a bare ``module:attribute`` needs none, which helps where the

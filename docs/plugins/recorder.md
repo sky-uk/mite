@@ -69,16 +69,10 @@ mite scenario test my_tests.scenarios:data_creation --processor=mite_recorder:Re
 mite scenario test my_tests.scenarios:data_creation --processor='mite_recorder:Recorder("/data/recorder_data")'
 ```
 
-**With other processors in one receiver**, as a processor too:
-
-```sh
-mite receiver --in-socket=tcp://duplicator:14303 \
-    --processor=mite.processors.collector:Collector \
-    --processor=mite_recorder:Recorder
-```
-
 `mite_recorder:Recorder(target_dir="recorder_data")` takes the directory
-to write to.
+to write to. `mite recorder` is the same as
+`mite receiver --processor=mite_recorder:Recorder`, with its own socket
+default and a `--dir` option.
 
 ## Migrating from 3.x
 

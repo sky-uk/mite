@@ -276,3 +276,18 @@ mite repository, `test/test_core_isolation.py` fails if any module in
 `mite/` imports a plugin package (`mite_*`), even inside a function. If a
 plugin needs something from core that isn't there, add a generic extension
 point to core rather than plugin-specific code.
+
+## Processors or commands?
+
+To handle the messages of a test (keep some of them, forward them, alert on
+them), ship a **processor**: a class with `process_message` and/or
+`process_raw_message` (see {doc}`../components`). It then works everywhere
+without more code: in a test on one machine with
+`mite scenario test ... --processor=mite_myplugin:MyProcessor`, and in a
+distributed test in its own `mite receiver --processor=mite_myplugin:MyProcessor`.
+
+Also ship a **command** only when your processor is a role operators deploy the
+same way every time, so it deserves a name and options of its own. That's
+what `mite_recorder` does: `mite recorder --in-socket=S --dir=D` runs its
+`Recorder` processor in a receiver, in a few lines built with
+`mite.cli.command.command`.
