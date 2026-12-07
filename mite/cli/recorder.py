@@ -7,11 +7,11 @@ Usage:
     mite recorder [options]
 
 Options:
-    --recorder-socket=SOCKET   A duplicator output to read messages from [default: tcp://127.0.0.1:14306]
+    --in-socket=SOCKET         A duplicator out socket, to read messages from; connects [default: tcp://127.0.0.1:14306]
     --recorder-dir=DIRECTORY   Directory to write to [default: recorder_data]
 
 Examples:
-    mite recorder --recorder-socket=tcp://127.0.0.1:14306 --recorder-dir=/data/recorded
+    mite recorder --in-socket=tcp://duplicator:14306 --recorder-dir=/data/recorded
 """
 
 import asyncio
@@ -22,7 +22,7 @@ from .command import command
 
 
 def _recorder_receiver(opts):
-    socket = opts["--recorder-socket"]
+    socket = opts["--in-socket"]
     receiver = _msg_backend_module(opts).Receiver()
     receiver.connect(socket)
     return receiver

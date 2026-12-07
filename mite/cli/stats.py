@@ -5,13 +5,13 @@ Usage:
     mite stats [options]
 
 Options:
-    --stats-in-socket=SOCKET      A duplicator output to read messages from [default: tcp://127.0.0.1:14304]
-    --stats-out-socket=SOCKET     The exporter's socket, to send stats to [default: tcp://127.0.0.1:14305]
+    --in-socket=SOCKET            A duplicator out socket, to read messages from; connects [default: tcp://127.0.0.1:14304]
+    --out-socket=SOCKET           The exporter's in socket, to send stats to; connects [default: tcp://127.0.0.1:14305]
     --stats-processors=NAMES      The plugins whose stats to aggregate, comma separated. By default, every
                                   installed plugin's, apart from opt-in ones
 
 Examples:
-    mite stats --stats-in-socket=tcp://127.0.0.1:14304 --stats-out-socket=tcp://127.0.0.1:14305
+    mite stats --in-socket=tcp://duplicator:14304 --out-socket=tcp://exporter:14305
 
     # only mite's and mite_http's stats, including the opt-in extended HTTP stats
     mite stats --stats-processors=mite,mite_http,mite_http_extended
@@ -24,14 +24,14 @@ from .common import run_receiver_until_stopped, stats_processors
 
 
 def _create_sender(opts):
-    socket = opts["--stats-out-socket"]
+    socket = opts["--out-socket"]
     sender = _msg_backend_module(opts).Sender()
     sender.connect(socket)
     return sender
 
 
 def _create_receiver(opts):
-    socket = opts["--stats-in-socket"]
+    socket = opts["--in-socket"]
     receiver = _msg_backend_module(opts).Receiver()
     receiver.connect(socket)
     return receiver

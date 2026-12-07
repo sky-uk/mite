@@ -66,7 +66,7 @@ def _create_scenario_manager(tuning):
 
 
 def _create_sender(opts):
-    socket = opts["--message-socket"]
+    socket = opts["--out-socket"]
     sender = _msg_backend_module(opts).Sender()
     sender.connect(socket)
     return sender
