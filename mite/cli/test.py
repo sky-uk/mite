@@ -1,3 +1,5 @@
+"""The scenario and journey commands, which run tests on this machine."""
+
 import asyncio
 import gc
 import logging
@@ -17,6 +19,7 @@ from ..stats import Aggregator
 from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
 from ..volume_model import oneshot_vm
+from .command import command
 from .common import (
     _create_config_manager,
     _create_runner,
@@ -24,6 +27,84 @@ from .common import (
     _create_sender,
     _get_scenario_with_kwargs,
 )
+
+
+# Options shared by every command that runs a test on this machine
+TEST_OPTIONS = """\
+Test options:
+    --config=CONFIG_SPEC           Config loader (module:attribute) [default: mite.config:default_config_loader]
+    --add-to-config=KEY:VALUE      Set a config value, in addition to the loaded config; repeatable
+    --report                       Print the benchmark report at the end
+    --hide-constant-logs           Don't log the stats every 2 seconds
+    --journey-logging              Log the number of errors in each journey
+    --stats-output=URL             Also send stats to the output at URL; repeatable (see mite exporter --help)
+    --max-errors-threshold=N       Most errors allowed before the test fails [default: 0]
+    --max-response-time-threshold=MS                  Fail if the slowest response is slower; 0 to not check [default: 0]
+    --mean-response-time-threshold=MS                 Fail if the mean response time is higher; 0 to not check [default: 0]
+    --standard-deviation-response-time-threshold=MS   Fail if the response time standard deviation is higher; 0 to not check [default: 0]
+    --standard-deviation-req-sec-threshold=N          Fail if the requests per second standard deviation is higher; 0 to not check [default: 0]
+    --benchmark-percentiles=VALUE  Percentile:threshold_ms pairs, comma separated, or a spec (module:attribute) of per-transaction settings; see docs/benchmark.rst [default: 50:0,90:0,98:0,99:0]
+    --spawn-rate=NUM_PER_SECOND    Maximum number of journeys started per second [default: 1000]
+    --max-loop-delay=SECONDS       How often, in seconds, the volume models are evaluated [default: 1]
+    --min-loop-delay=SECONDS       Unused [default: 0]
+    --delay-start-seconds=DELAY    Wait before starting [default: 0]
+    --runner-max-journeys=NUMBER   Most journeys to run at once; no limit by default
+    --message-processors=CLASSES   Classes (module:attribute, comma separated) given every message [default: mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput]
+    --collector-dir=DIRECTORY      Directory to write all messages to [default: collector_data]
+    --collector-roll=LINES         Messages per collector file [default: 100000]
+    --recorder-dir=DIRECTORY       Directory to write created test data to [default: recorder_data]
+    --message-socket=SOCKET        Socket for the sender given to scenario functions that take one [default: tcp://127.0.0.1:14302]
+    --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
+    --memory-tracing               Print memory allocation differences every 60 seconds
+"""
+
+SCENARIO_USAGE = f"""\
+Run a scenario on this machine, with its volume models, until they finish.
+To spread a scenario over several machines, use mite controller and mite runner.
+
+Usage:
+    mite scenario test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... SCENARIO_SPEC
+
+Arguments:
+    SCENARIO_SPEC  The scenario (module:attribute)
+
+{TEST_OPTIONS}
+Examples:
+    mite scenario test mite.example:scenario
+
+    # fail the test if there are more than 25 errors, or the 90th percentile is 400ms or more
+    mite scenario test my_tests.scenarios:checkout --report --max-errors-threshold=25 --benchmark-percentiles=50:0,90:400
+
+    # set the config value test_msg
+    mite scenario test mite.example:scenario --add-to-config=test_msg:Hello
+"""
+
+JOURNEY_USAGE = f"""\
+Run a single journey on this machine: "test" runs it repeatedly at --volume
+concurrent journeys until stopped or its datapool runs out; "run" runs it once.
+
+Usage:
+    mite journey test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... JOURNEY_SPEC [DATAPOOL_SPEC]
+    mite journey run [options] [--add-to-config=KEY:VALUE]... JOURNEY_SPEC [DATAPOOL_SPEC]
+
+Arguments:
+    JOURNEY_SPEC   The journey (module:attribute)
+    DATAPOOL_SPEC  The datapool (module:attribute) to give it data
+
+Options:
+    --volume=NUMBER  Number of journeys to run at once, for journey test [default: 1]
+
+{TEST_OPTIONS}
+Examples:
+    mite journey test mite.example:journey mite.example:datapool
+
+    # set the config value test_msg, with an environment variable or --add-to-config
+    MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
+    mite journey test mite.example:journey mite.example:datapool --add-to-config=test_msg:Hello
+
+    # run it once, and debug it if it fails
+    mite journey run my_tests.journeys:checkout --debugging
+"""
 
 
 class DirectRunnerTransport:
@@ -480,11 +561,13 @@ def journey_run_cmd(opts):
     )
 
 
+@command(SCENARIO_USAGE)
 def scenario_cmd(opts):
     if opts["test"]:
         scenario_test_cmd(opts)
 
 
+@command(JOURNEY_USAGE)
 def journey_cmd(opts):
     if opts["test"]:
         journey_test_cmd(opts)

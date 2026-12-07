@@ -1,7 +1,24 @@
+"""\
+Read messages from a socket and pass them to your own processors.
+
+Usage:
+    mite receiver [options] RECEIVE_SOCKET [--processor=PROCESSOR]...
+
+Arguments:
+    RECEIVE_SOCKET  A duplicator output to read messages from
+
+Options:
+    --processor=PROCESSOR  Class (module:attribute) with a process_message or process_raw_message method; repeatable
+
+Examples:
+    mite receiver tcp://127.0.0.1:14303 --processor=my_tests.processors:SlowRequestLogger
+"""
+
 import asyncio
 import logging
 
 from ..utils import _msg_backend_module, spec_import
+from .command import command
 
 logger = logging.getLogger(__name__)
 
@@ -37,3 +54,6 @@ def generic_receiver(opts):
             receiver.add_listener(process_raw_message)
 
     loop.run_until_complete(receiver.run())
+
+
+main = command(__doc__)(generic_receiver)

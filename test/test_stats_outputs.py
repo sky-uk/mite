@@ -252,10 +252,11 @@ def test_mite_stats_sends_to_the_socket_and_flushes_when_stopped():
 
 def test_cli_reports_a_bad_stats_output_without_a_traceback():
     from mite import __main__ as cli
+    from mite.cli import command
 
     argv = ["mite", "exporter", "--stats-output=influxdb3://s3cr3t@h/db"]
     # configure_python_path would leave the working directory on sys.path
-    with mock.patch("sys.argv", argv), mock.patch.object(cli, "configure_python_path"), pytest.raises(
+    with mock.patch("sys.argv", argv), mock.patch.object(command, "configure_python_path"), pytest.raises(
         SystemExit
     ) as exit_:
         cli.main()
