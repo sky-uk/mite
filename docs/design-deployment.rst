@@ -19,10 +19,13 @@ The components that make up mite are:
 - runner: responsible for injecting the test load into the target system
 - duplicator*: a message router between the controller/runner and their
   downstream components
-- collector: logs messages appearing on the mite message bus to a file
-- receiver: dispatches incoming messages to connected ``processors``
-- recorder*: listens for special messages on the bus and records them
-  to a file. This is used for :ref:`data creation scenarios <data-creation-scenarios>`.
+- receiver: passes the messages on the mite message bus to a processor:
+  by default the collector, which writes them to files, or your own (see
+  :ref:`receiver-component`)
+- recorder*: keeps the test data that
+  :ref:`data creation scenarios <data-creation-scenarios>` create.  It's
+  the ``mite_recorder`` plugin, which ships with mite (see
+  :doc:`plugins/recorder`)
 - stats: aggregates raw messages from the controller and runner into
   statistical summaries
 - exporter*: listens for aggregations from the stats components and sends
@@ -41,17 +44,9 @@ between the components are represented in the following diagram:
    runner -> duplicator;
    controller -> duplicator;
    duplicator -> stats;
-   duplicator -> collector;
+   duplicator -> receiver;
    duplicator -> recorder;
    stats -> exporter;
-
-   subgraph cluster_receiver {
-     graph[style=dotted];
-     node [style=filled];
-     stats collector;
-     label = "receiver                                   ";
-     color=black;
-   }
 
    subgraph rc {
      rank="same"
@@ -118,7 +113,8 @@ Virtual machines
 
 At Sky, we have run mite in a configuration with 4 virtual machines.  One,
 with 16GB of memory and 16 cores, hosts the controller, duplicator, stats,
-exporter, and (if warranted) collector and recorder.  The other three have
+exporter, and (if warranted) a receiver running the collector, and the
+recorder.  The other three have
 8GB of memory and 16 cores each, and each host 16 runner processes.  Our
 system under test consists of a 1:1 replica of the production environment,
 deployed with each weekly release candidate.  The underlying hardware is

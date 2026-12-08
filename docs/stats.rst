@@ -147,6 +147,11 @@ that reports the highest value seen in each interval:
 Configuring custom stats
 ------------------------
 
+A *stats processor* is the set of stats a plugin registers under the
+``mite_stats`` entry point group, named after the plugin.  (They aren't
+the message processors of ``--processor`` and ``mite receiver``; see
+:ref:`receiver-component`.)
+
 By default, all stats processors that are registered as entrypoints will
 be used by the mite stats component.  However, because each processor
 has to execute code for each message (even if only to determine that it
