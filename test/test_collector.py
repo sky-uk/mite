@@ -1,14 +1,11 @@
 import json
 import os
 import tempfile
-from unittest.mock import Mock, patch, AsyncMock
+from unittest.mock import Mock
 
-from docopt import docopt
-
-import mite.__main__ as main
-import mite.cli.collector as cli_collector
-from mite.collector import Collector
+from mite.processors.collector import Collector
 from mite.utils import pack_msg
+
 
 raw_msg = "  TEST_MSG_"
 check_msg_value = b"TEST_MSG_0  TEST_MSG_1  TEST_MSG_2  TEST_MSG_3  TEST_MSG_4"
@@ -114,43 +111,3 @@ def test_use_json():
         del collector
         with open(os.path.join(temp_dir, "current"), "r") as fin:
             assert fin.read() == json.dumps(test_dict) + "\n"
-
-
-def test_collector_cli_defaults():
-    opts = docopt(main.__doc__, ["collector"])
-    with patch("asyncio.get_event_loop"), patch(
-        "mite.cli.collector._collector_receiver"
-    ) as receiver_mock:
-        receiver_mock.return_value.run = AsyncMock()
-        c = cli_collector.collector(opts)
-    c = receiver_mock.return_value.add_raw_listener.call_args_list[0][0][0].__self__
-    assert c._filter_fn is None
-    assert not c._use_json
-    assert c._roll_after == 100000
-    assert c._target_dir == os.path.abspath("collector_data")
-
-
-def test_collector_cli_use_json():
-    opts = docopt(main.__doc__, ["collector", "--collector-use-json"])
-    with patch("asyncio.get_event_loop"), patch(
-        "mite.cli.collector._collector_receiver"
-    ) as receiver_mock:
-        receiver_mock.return_value.run = AsyncMock()
-        cli_collector.collector(opts)
-    c = receiver_mock.return_value.add_raw_listener.call_args_list[0][0][0].__self__
-    assert c._use_json
-
-
-def foo():
-    pass
-
-
-def test_collector_cli_filter():
-    opts = docopt(main.__doc__, ["collector", "--collector-filter=test_collector:foo"])
-    with patch("asyncio.get_event_loop"), patch(
-        "mite.cli.collector._collector_receiver"
-    ) as receiver_mock:
-        receiver_mock.return_value.run = AsyncMock()
-        cli_collector.collector(opts)
-    c = receiver_mock.return_value.add_raw_listener.call_args_list[0][0][0].__self__
-    assert c._filter_fn is foo

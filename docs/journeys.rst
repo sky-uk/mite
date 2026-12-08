@@ -21,11 +21,13 @@ signin, we need to seed the database with some usernames and passwords
 that we can use in our signin HTTP requests.  In mite, this is
 accomplished by **data creation scenarios**.
 
-Firstly, when running a data creation scenario, we need to activate
-miteʼs :ref:`recorder component <recorder-component>`.  This will
-write the data as it is created to a series of `msgpack`_-format files
-in a directory called ``recorder_data``.  These files will become the
-input for a datapool for the load test journeys (see below).
+Firstly, when running a data creation scenario, we need the
+:doc:`recorder <plugins/recorder>`, which ships with mite as the
+``mite_recorder`` plugin: give ``--processor=mite_recorder:Recorder`` to
+``mite scenario test``, or run ``mite recorder`` alongside a distributed
+test.  This will write the data as it is created to a series of
+`msgpack`_-format files in a directory called ``recorder_data``.  These files will become the input
+for a datapool for the load test journeys (see below).
 
 .. _msgpack: https://msgpack.org/index.html
 
@@ -43,14 +45,14 @@ HTTP APIs to create data.  An example might be as follows:
        async with ctx.transaction("Create user"):
            await ctx.http.post(ctx.config.get("app_url") + "/users/create",
                                json={"username": username, "password": "test1234"})
-           await ctx.send("data_created", name="users", data={"username": username})
+           ctx.send("data_created", name="users", data={"username": username})
 
 
 We use the python standard library :py:mod:`uuid module <uuid>` to
 generate random user names, and create the users with a fixed password.
 We then send a message with the type ``data_created`` and the name
-``users``.  This will be read by the recorder process, which listens
-to messages with type ``data_created``.  It will read the ``name`` of
+``users``.  This will be read by the recorder, which listens to
+messages with type ``data_created``.  It will read the ``name`` of
 all such messages.  For each message, the ``data`` is written as a
 msgpack dictionary into the file ``recorder_data/{name}.msgpack``.
 

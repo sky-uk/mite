@@ -64,11 +64,11 @@ test itself — useful when running distributed load tests (separate
 message bus rather than consumed in-process:
 
 ```bash
-mite exporter --stats-out-socket=tcp://0.0.0.0:14305 --stats-output=influxdb3://influx-a:8181/mite
+mite exporter --in-socket=tcp://0.0.0.0:14305 --stats-output=influxdb3://influx-a:8181/mite
 ```
 
-This binds a receiver to `--stats-out-socket` (the same socket `mite stats`
-publishes dumped stats to) and sends every received dump to each output. The
+This binds a receiver to `--in-socket` (the socket `mite stats` sends its
+stats to with `--out-socket`) and sends every received dump to each output. The
 same command can export to Prometheus too, by adding
 `--stats-output=prometheus://0.0.0.0:9301`.
 
@@ -80,8 +80,7 @@ mite influxdb init influxdb3://influx-a:8181/mite influxdb1://influx-b:8086/mite
 
 Takes the same URLs as `--stats-output`, and writes a zero-valued point for
 every registered `mite_stats` entry point stat (or only those named in
-`--stats-include-processors`, less any in `--stats-exclude-processors`, as for
-`mite stats`)
+`--stats-processors`, as for `mite stats`)
 (see [pyproject.toml](https://github.com/sky-uk/mite/blob/master/pyproject.toml)
 `[project.entry-points.mite_stats]`) to each one, so
 dashboards and alerts have a baseline series to chart against before the first

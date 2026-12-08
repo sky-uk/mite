@@ -147,41 +147,37 @@ that reports the highest value seen in each interval:
 Configuring custom stats
 ------------------------
 
+A *stats processor* is the set of stats a plugin registers under the
+``mite_stats`` entry point group, named after the plugin.  (They aren't
+the message processors of ``--processor`` and ``mite receiver``; see
+:ref:`receiver-component`.)
+
 By default, all stats processors that are registered as entrypoints will
 be used by the mite stats component.  However, because each processor
 has to execute code for each message (even if only to determine that it
 is not interested in that message), there can be a large cumulative
 performance impact if you have many stats processors registered.  The
-``--stats-include-processors`` and ``--stats-exclude-processors`` can be
-used to fine-tune this behavior.  If ``--stats-include-processors`` is
-passed, then only processors whose name is on the list will be included.
-If ``--stats-exclude-processors`` is passed, then all processors will be
-included except those on the list.  (You can pass both arguments, which
-will result in the processors from the include list but not on the
-exclude list being used – but it doesnʼt make much sense to do this,
-just pass the difference of the two sets as the include argument, and
-omit the exclude one).
-
-The format of both argumentsʼ value is a comma-separated list without
-spaces: ``--stats-include-processors=processor1,processor2``
-
-``mite stats`` and ``mite influxdb init`` take both options.
+``--stats-processors`` names the only processors to use, as a
+comma-separated list without spaces: ``--stats-processors=mite,mite_http``.
+``mite stats`` and ``mite influxdb init`` take it.  Since 4.0 plugins are
+installed as extras, so the default set is usually what a test uses; name
+processors to leave out an installed plugin's stats, or to add opt-in ones.
 
 A processor whose plugin needs a package that isnʼt installed (because the
 pluginʼs extra wasnʼt installed, e.g. ``mite[playwright]``) is skipped. When
 loading every processor, that is logged at INFO in a single line, as itʼs
 expected on an install without that extra. If you name such a processor in
-``--stats-include-processors`` it is a warning instead, as you asked for
+``--stats-processors`` it is a warning instead, as you asked for
 stats you wonʼt get. A plugin that fails to import for any other reason
 always warns.
 
 Some processors are opt-in: they are skipped unless named in
-``--stats-include-processors``, because they add series that most tests donʼt
+``--stats-processors``, because they add series that most tests donʼt
 need. List them alongside the other processors you want:
 
 .. code-block:: bash
 
-   mite stats --stats-include-processors=mite,mite_http,mite_http_extended
+   mite stats --stats-processors=mite,mite_http,mite_http_extended
 
 A plugin makes a processor opt-in by registering it in the
 ``mite_stats_opt_in`` entry point group instead of ``mite_stats``:
@@ -215,8 +211,8 @@ Exact and estimated percentiles
 ``mite scenario test`` and ``mite journey test`` compute two sets of
 response time statistics:
 
-- The console output every 2 seconds, the ``--report`` benchmark report and
-  the ``--*-threshold`` checks are **exact**: they're computed from every
+- The console output every 2 seconds, and the ``--benchmark`` report and
+  limits are **exact**: they're computed from every
   response time, which is kept in memory for the whole run.
 - The stats outputs (``--stats-output``, and ``mite exporter`` in
   distributed runs) report percentiles **estimated** from histogram bins:

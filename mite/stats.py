@@ -261,9 +261,9 @@ STATS_ENTRY_POINT_GROUP = "mite_stats"
 OPT_IN_STATS_ENTRY_POINT_GROUP = "mite_stats_opt_in"
 
 
-def load_stats_entry_points(include=None, exclude=None):
-    """Load the Stat definitions from every registered mite_stats entry point,
-    applying include/exclude name filters. Shared by mite.stats.Aggregator and
+def load_stats_entry_points(include=None):
+    """Load the Stat definitions from every registered mite_stats entry
+    point, or only those named in include. Shared by mite.stats.Aggregator and
     mite.cli.influxdb.influxdb_init so the two don't drift in how they
     handle a failing source.
 
@@ -281,8 +281,6 @@ def load_stats_entry_points(include=None, exclude=None):
     for entry_point in entry_points:
         name = entry_point.name
         if include is not None and name not in include:
-            continue
-        if exclude is not None and name in exclude:
             continue
         logger.info(f"Registering stats processors from {name}")
         try:
@@ -349,13 +347,12 @@ class Aggregator:
         senders: The :class:`Sender` objects each dump is sent to.
         include: Names of the ``mite_stats`` and ``mite_stats_opt_in`` entry
             points to load. Loads every ``mite_stats`` one when omitted.
-        exclude: Names of the ``mite_stats`` entry points to skip.
     """
 
-    def __init__(self, senders, include=None, exclude=None):
+    def __init__(self, senders, include=None):
         self._aggregations = [
             stat.aggregation_class(stat)
-            for stat in load_stats_entry_points(include=include, exclude=exclude)
+            for stat in load_stats_entry_points(include=include)
         ]
         self._senders = list(senders)
         self.dump_timeout = time.time() + 0.25

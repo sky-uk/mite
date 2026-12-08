@@ -89,14 +89,6 @@ class TestModularity:
             s = Aggregator([], include=["x"])
             assert _names(s) == ["x"]
 
-    def test_modularity_exclude(self):
-        with mock.patch(
-            "importlib.metadata.entry_points",
-            return_value=[EntryPointMock(group="x"), EntryPointMock(group="y")],
-        ):
-            s = Aggregator([], exclude=["x"])
-            assert _names(s) == ["y"]
-
     def _entry_points_with_opt_in(self):
         # Any plugin can register opt-in stats; core doesn't name them
         return _groups([EntryPointMock(group="x")], opt_in=[EntryPointMock(group="extra")])
@@ -106,7 +98,6 @@ class TestModularity:
             "importlib.metadata.entry_points", side_effect=self._entry_points_with_opt_in()
         ):
             assert _names(Aggregator([])) == ["x"]
-            assert _names(Aggregator([], exclude=["y"])) == ["x"]
 
     def test_opt_in_processor_included_by_name(self):
         with mock.patch(

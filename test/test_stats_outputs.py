@@ -211,16 +211,13 @@ def test_test_mode_sends_to_all_outputs_through_one_aggregator():
     outputs = [mock.Mock(), mock.Mock()]
     receiver = cli_test.DirectReciever()
     opts = {
-        "--collector-dir": "unused",
-        "--collector-roll": "1",
-        "--recorder-dir": "unused",
-        "--message-processors": "",
+        "--benchmark": None,
+        "--hide-constant-logs": True,
+        "--processor": [],
         "--stats-output": ["a", "b"],
     }
-    with mock.patch.object(cli_test, "Collector"), mock.patch.object(
-        cli_test, "Recorder"
-    ), mock.patch.object(cli_test, "load_stats_outputs", return_value=outputs) as load:
-        processors = cli_test._setup_msg_processors(receiver, opts)
+    with mock.patch.object(cli_test, "load_stats_outputs", return_value=outputs) as load:
+        _, processors = cli_test._setup_processors(receiver, opts)
 
     load.assert_called_once_with(["a", "b"], opts)
     aggregators = [p for p in processors if isinstance(p, Aggregator)]
@@ -239,7 +236,7 @@ def test_mite_stats_sends_to_the_socket_and_flushes_when_stopped():
 
     receiver.run = run
     sender = mock.Mock()
-    opts = {"--stats-include-processors": "mite", "--stats-exclude-processors": None}
+    opts = {"--stats-processors": "mite"}
     with mock.patch.object(cli_stats, "_create_receiver", return_value=receiver), \
             mock.patch.object(cli_stats, "_create_sender", return_value=sender):
         cli_stats.stats(opts)
@@ -252,10 +249,11 @@ def test_mite_stats_sends_to_the_socket_and_flushes_when_stopped():
 
 def test_cli_reports_a_bad_stats_output_without_a_traceback():
     from mite import __main__ as cli
+    from mite.cli import command
 
     argv = ["mite", "exporter", "--stats-output=influxdb3://s3cr3t@h/db"]
     # configure_python_path would leave the working directory on sys.path
-    with mock.patch("sys.argv", argv), mock.patch.object(cli, "configure_python_path"), pytest.raises(
+    with mock.patch("sys.argv", argv), mock.patch.object(command, "configure_python_path"), pytest.raises(
         SystemExit
     ) as exit_:
         cli.main()

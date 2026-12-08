@@ -1,29 +1,138 @@
+"""The scenario and journey commands, which run tests on this machine."""
+
 import asyncio
 import gc
 import logging
+import os
 import sys
 import time
 import tracemalloc
 
-from prettytable import PrettyTable
-
 from mite.datapools import SingleRunDataPoolWrapper
-from mite.logoutput import ALL_TRANSACTIONS_KEY, DebugMessageOutput, RequestStatsOutput
+from mite.logoutput import DebugMessageOutput, MsgOutput, RequestStatsOutput
 
-from ..collector import Collector
+from .. import benchmark
 from ..controller import Controller
-from ..recorder import Recorder
+from ..processors import add_processor, close_processors, load_processor
 from ..stats import Aggregator
 from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
 from ..volume_model import oneshot_vm
+from .command import CommandError, command
 from .common import (
+    TUNING,
     _create_config_manager,
     _create_runner,
     _create_scenario_manager,
-    _create_sender,
     _get_scenario_with_kwargs,
+    parse_tuning,
 )
+
+
+# Options shared by every command that runs a test on this machine
+TEST_OPTIONS = """\
+Test options:
+    --config=CONFIG_SPEC           Config loader (module:attribute) [default: mite.config:default_config_loader]
+    --add-to-config=KEY:VALUE      Set a config value, in addition to the loaded config; repeatable
+    --benchmark=BENCHMARK          Print the benchmark report at the end, and fail the test if a limit is exceeded.
+                                   JSON, a .json file, or a spec (module:attribute) of a dict; see below
+    --hide-constant-logs           Don't log the stats every 2 seconds
+    --stats-output=URL             Also send stats to the output at URL; repeatable (see mite exporter --help)
+    --tuning=SETTINGS              Comma separated key=value settings: spawn_rate, max_loop_delay,
+                                   delay_start and max_journeys (see mite controller --help and
+                                   mite runner --help)
+    --processor=PROCESSOR          Also pass every message to this processor; repeatable, as a test is one
+                                   process (distributed, each processor runs in its own mite receiver).
+                                   A class or factory (module:attribute), optionally called with literal
+                                   arguments, e.g. 'mite.processors.collector:Collector("logs")'.
+                                   See mite receiver --help
+    --debugging                    Drop into the debugger (pdb) when a journey fails, then exit
+"""
+
+BENCHMARK_HELP = """\
+Benchmark:
+    Each key is something to report, and its value the most allowed, in ms for
+    times, or null to only report it. p1 to p99 are percentiles of response
+    times; mean, max and stdev are response times; rps_stdev is the standard
+    deviation of requests per second; errors is the number of errors.
+
+        {"p50": null, "p90": 400, "p99": 1000, "errors": 25, "mean": 200}
+
+    applies to the whole run. Key settings by transaction name, with "*" for
+    the whole run, to report and check transactions too:
+
+        {"*": {"p90": 400, "errors": 25}, "Login": {"p90": 300}}
+
+    The whole run reports p50, p90, p98 and p99 unless you name percentiles,
+    and allows no errors unless you set errors, with or without --benchmark.
+    See docs/benchmark.rst.
+"""
+
+ENVIRONMENT_HELP = """\
+Environment variables:
+    MITE_CONF_name=value   Set the config value name (with the default --config)
+    MITE_MEMORY_TRACING=S  Every S seconds, print the lines of code whose memory use grew most
+    MITE_PROFILE=1         Use asyncio's own event loop rather than uvloop, for profilers
+    See docs/environment.md for all of them.
+"""
+
+SCENARIO_USAGE = f"""\
+Run a scenario on this machine, with its volume models, until they finish.
+To spread a scenario over several machines, use mite controller and mite runner.
+
+Usage:
+    mite scenario test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... SCENARIO_SPEC
+
+Arguments:
+    SCENARIO_SPEC  The scenario (module:attribute)
+
+{TEST_OPTIONS}
+{BENCHMARK_HELP}
+{ENVIRONMENT_HELP}
+Examples:
+    mite scenario test mite.example:scenario
+
+    # report, and fail the test if there are more than 25 errors or the 90th percentile is over 400ms
+    mite scenario test my_tests.scenarios:checkout --benchmark='{{"p90": 400, "errors": 25}}'
+
+    # limits kept with the tests, for the run and for its transactions
+    mite scenario test my_tests.scenarios:checkout --benchmark=my_tests.benchmarks:checkout
+
+    # set the config value test_msg
+    mite scenario test mite.example:scenario --add-to-config=test_msg:Hello
+
+    # also keep every message, for mite cat
+    mite scenario test my_tests.scenarios:checkout --processor=mite.processors.collector:Collector
+"""
+
+JOURNEY_USAGE = f"""\
+Run a single journey on this machine: "test" runs it repeatedly at --volume
+concurrent journeys until stopped or its datapool runs out; "run" runs it once.
+
+Usage:
+    mite journey test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... JOURNEY_SPEC [DATAPOOL_SPEC]
+    mite journey run [options] [--add-to-config=KEY:VALUE]... [--processor=PROCESSOR]... JOURNEY_SPEC [DATAPOOL_SPEC]
+
+Arguments:
+    JOURNEY_SPEC   The journey (module:attribute)
+    DATAPOOL_SPEC  The datapool (module:attribute) to give it data
+
+Options:
+    --volume=NUMBER  Number of journeys to run at once, for journey test [default: 1]
+
+{TEST_OPTIONS}
+{BENCHMARK_HELP}
+{ENVIRONMENT_HELP}
+Examples:
+    mite journey test mite.example:journey mite.example:datapool --benchmark='{{"p90": 400}}'
+
+    # set the config value test_msg, with an environment variable or --add-to-config
+    MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
+    mite journey test mite.example:journey mite.example:datapool --add-to-config=test_msg:Hello
+
+    # run it once, and debug it if it fails
+    mite journey run my_tests.journeys:checkout --debugging
+"""
 
 
 class DirectRunnerTransport:
@@ -50,16 +159,12 @@ class DirectReciever:
     def add_listener(self, listener):
         self._listeners.append(listener)
 
-    def filter_listeners(self, clazz):
-        return list(
-            filter(
-                lambda listener: isinstance(listener.__self__, clazz),
-                self._listeners,
-            )
-        )
-
     def add_raw_listener(self, raw_listener):
         self._raw_listeners.append(raw_listener)
+
+    def send(self, msg):
+        # The sender given to scenario functions that take one
+        self.recieve(msg)
 
     def recieve(self, msg):
         for listener in self._listeners:
@@ -69,39 +174,28 @@ class DirectReciever:
             raw_listener(packed_msg)
 
 
-def _setup_msg_processors(receiver, opts):
-    collector = Collector(opts["--collector-dir"], int(opts["--collector-roll"]))
-    recorder = Recorder(opts["--recorder-dir"])
-    receiver.add_listener(recorder.process_message)
-    receiver.add_raw_listener(collector.process_raw_message)
-
-    extra_processors = [
-        spec_import(x)(opts) for x in opts["--message-processors"].split(",") if x
+def _setup_processors(receiver, opts):
+    """Connect the built-in processors, then those from --processor, and the
+    stats outputs; return the benchmark's stats and everything to close."""
+    request_stats = RequestStatsOutput(
+        benchmark=opts["--benchmark"], hide_constant_logs=opts["--hide-constant-logs"]
+    )
+    processors = [
+        DebugMessageOutput(),
+        request_stats,
+        MsgOutput(),
+        *(load_processor(text) for text in opts["--processor"]),
     ]
-
-    for processor in extra_processors:
-        if hasattr(processor, "process_message"):
-            receiver.add_listener(processor.process_message)
-        elif hasattr(processor, "process_raw_message"):
-            receiver.add_raw_listener(processor.process_raw_message)
-        else:
-            logging.error(
-                f"Class {processor.__name__} does not have a process(_raw)_message method!"
-            )
-
+    for processor in processors:
+        add_processor(receiver, processor)
     # One aggregator for all stats outputs, closed (sending its final dump)
-    # with the other processors at the end of the test
+    # with the processors at the end of the test
     stats_outputs = load_stats_outputs(opts.get("--stats-output") or [], opts)
     if stats_outputs:
         aggregator = Aggregator(stats_outputs)
         receiver.add_listener(aggregator.process)
-        extra_processors.append(aggregator)
-    return extra_processors
-
-
-def _get_request_stats_output(receiver):
-    listeners = receiver.filter_listeners(RequestStatsOutput)
-    return listeners[0].__self__ if len(listeners) == 1 else None
+        processors.append(aggregator)
+    return request_stats, processors
 
 
 def print_diff(snapshot1, snapshot2):
@@ -115,11 +209,29 @@ def print_diff(snapshot1, snapshot2):
             continue
         print(stat)
         printed += 1
-        if printed > 10:
+        if printed == 10:
             break
 
 
-async def mem_snapshot(initial_snapshot, interval=60):
+MEMORY_TRACING_ENV = "MITE_MEMORY_TRACING"
+
+
+def _memory_tracing_interval():
+    """Seconds between memory snapshots from MITE_MEMORY_TRACING; None if
+    it isn't set. See docs/environment.md."""
+    value = os.environ.get(MEMORY_TRACING_ENV)
+    if not value:
+        return None
+    try:
+        interval = float(value)
+    except ValueError:
+        interval = 0
+    if interval <= 0:
+        raise CommandError(f"{MEMORY_TRACING_ENV} must be a number of seconds, e.g. 60, got {value!r}")
+    return interval
+
+
+async def mem_snapshot(initial_snapshot, interval):
     last_snapshot = None
     snapshot = None
     while True:
@@ -140,28 +252,19 @@ async def controller_report(controller, receiver):
         controller.report(receiver.recieve)
 
 
-def time_unit_format(number):
-    return f"{number * 1000:.2f}ms" if number < 1 else f"{number:.3f}s"
-
-
-def test_scenarios(test_name, opts, scenarios, config_manager):
-    scenario_manager = _create_scenario_manager(opts)
-    for journey_spec, datapool, volumemodel in scenarios:
+def test_scenarios(test_name, opts, make_scenarios, config_manager):
+    """Run the scenarios `make_scenarios(sender)` returns on this machine;
+    the sender passes the messages it's given to the processors, like the
+    journeys' messages."""
+    tuning = parse_tuning(opts["--tuning"], TUNING)
+    memory_tracing_interval = _memory_tracing_interval()
+    receiver = DirectReciever()
+    request_stats_output, processors = _setup_processors(receiver, opts)
+    scenario_manager = _create_scenario_manager(tuning)
+    for journey_spec, datapool, volumemodel in make_scenarios(receiver):
         scenario_manager.add_scenario(journey_spec, datapool, volumemodel)
     controller = Controller(test_name, scenario_manager, config_manager)
     transport = DirectRunnerTransport(controller)
-    receiver = DirectReciever()
-    debug_message_output = DebugMessageOutput(opts)
-    receiver.add_listener(debug_message_output.process_message)
-    extra_processors = _setup_msg_processors(receiver, opts)
-    request_stats_output = _get_request_stats_output(receiver)
-    if request_stats_output is None:
-        # The error threshold always applies, so without it the test would
-        # run to the end and then fail
-        sys.exit(
-            "mite: --message-processors must include mite.logoutput:RequestStatsOutput, "
-            "which the error and response time thresholds and --report use"
-        )
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     if opts["--debugging"]:
@@ -169,13 +272,13 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
 
     tasks = [
         loop.create_task(controller_report(controller, receiver)),
-        loop.create_task(_create_runner(opts, transport, receiver.recieve).run()),
+        loop.create_task(_create_runner(tuning, opts["--debugging"], transport, receiver.recieve).run()),
     ]
 
-    if opts["--memory-tracing"]:
+    if memory_tracing_interval:
         tracemalloc.start()
         initial_snapshot = tracemalloc.take_snapshot()
-        tasks.append(loop.create_task(mem_snapshot(initial_snapshot)))
+        tasks.append(loop.create_task(mem_snapshot(initial_snapshot, memory_tracing_interval)))
 
     loop.run_until_complete(asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED))
 
@@ -192,262 +295,31 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
             tb = ex.__traceback__
             raise ex.with_traceback(tb)
 
-    for processor in extra_processors:
-        if hasattr(processor, "close"):
-            processor.close()
+    close_processors(processors)
 
     request_stats_output.finalise()
     request_stats_output._scenarios_completed_time = time.time()
-    has_error = False
-
-    if _check_error_thresholds(request_stats_output):
-        has_error = True
-
-    if opts.get("--max-response-time-threshold") != "0":
-        max_response_time = request_stats_output._resp_time_max * 1000
-        if max_response_time > int(opts["--max-response-time-threshold"]):
-            has_error = True
-            logging.error("Max response time exceeded: %sms", max_response_time)
-
-    if opts.get("--mean-response-time-threshold") != "0":
-        mean_response_time = request_stats_output.mean_resp_time * 1000
-        if mean_response_time > int(opts["--mean-response-time-threshold"]):
-            has_error = True
-            logging.error("Mean response time exceeded: %sms", mean_response_time)
-
-    if opts.get("--standard-deviation-response-time-threshold") != "0":
-        resp_time_stddev = request_stats_output.resp_time_standard_deviation * 1000
-        if resp_time_stddev > int(opts["--standard-deviation-response-time-threshold"]):
-            has_error = True
-            logging.error(
-                "Response time standard deviation exceeded: %sms", resp_time_stddev
-            )
-
-    if opts.get("--standard-deviation-req-sec-threshold") != "0":
-        req_sec_stddev = request_stats_output.req_sec_standard_deviation
-        if req_sec_stddev > int(opts["--standard-deviation-req-sec-threshold"]):
-            has_error = True
-            logging.error("Request per second exceeded: %s", req_sec_stddev)
-
-
-    if opts.get("--report"):
-        percentile_results = (
-                request_stats_output.percentiles_list_resp_time_store,
-                request_stats_output.percentiles_by_transaction,
-            )
-        benchmark_report(request_stats_output, percentile_results)
-        global_results, transaction_results = percentile_results
-        if _check_percentile_thresholds(global_results):
-            has_error = True
-        for transaction, results in transaction_results.items():
-            if request_stats_output.transaction_stats[transaction].req_total == 0:
-                logging.warning(
-                    f"[{transaction}] No responses recorded for this transaction; "
-                    "check the name matches the transaction exactly"
-                )
-                continue
-            if _check_percentile_thresholds(results, transaction):
-                has_error = True
-
-    if has_error:
-        raise Exception("Mite test failed")
-
-
-def _check_error_thresholds(request_stats_output):
-    """Log error threshold breaches; return True if any were breached.
-
-    An error threshold of 0 allows no errors.
-    """
-    breached = False
-    if request_stats_output.max_errors_threshold < request_stats_output.error_total:
-        breached = True
-        logging.error("Error count exceeded: %s", request_stats_output.error_total)
-
-    error_thresholds = request_stats_output.transaction_max_errors_thresholds
-    for transaction, threshold in error_thresholds.items():
-        errors = request_stats_output.transaction_stats[transaction].error_total
-        if errors > threshold:
-            breached = True
-            logging.error(f"[{transaction}] Error count exceeded {threshold}: {errors}")
-    return breached
-
-
-def _check_percentile_thresholds(results, transaction=None):
-    """Log percentile threshold breaches; return True if any were breached."""
-    prefix = f"[{transaction}] " if transaction else ""
-    breached = False
-    for percentile, threshold, result in results:
-        if threshold == 0:
-            continue
-        if result is None:
-            logging.warning(
-                f"{prefix}Not enough samples to check the {percentile}th percentile "
-                f"against {threshold}ms"
-            )
-        elif result * 1000 >= threshold:
-            breached = True
-            logging.error(
-                f"{prefix}Response time at {percentile}th percentile exceeded {threshold}ms: {time_unit_format(result)}"
-            )
-    return breached
-
-
-def human_readable_bytes(size):
-    for unit in ["B", "KB", "MB", "GB", "TB"]:
-        if size < 1024.0:
-            return size, unit
-        size /= 1024.0
-    return size, "PB"
-
-
-def _mark(text, passed):
-    if passed:
-        return f"\033[92m{text} \u2713\033[0m"  # green, tick
-    return f"\033[91m{text} \u2717\033[0m"  # red, cross
-
-
-def _with_limit(text, passed, limit):
-    """A cell showing a result, marked pass/fail, with its limit underneath."""
-    if passed is None:
-        return f"{text}\n{limit}"
-    return f"{_mark(text, passed)}\n{limit}"
-
-
-def colorise_result(result, threshold):
-    """A percentile cell; a threshold of 0 means report only."""
-    text = "N/A" if result is None else time_unit_format(result)
-    if threshold == 0:
-        return text
-    passed = None if result is None else result * 1000 < threshold
-    return _with_limit(text, passed, f"<{threshold}ms")
-
-
-def _errors_cell(errors, threshold):
-    """An error count cell. Unlike latency thresholds, 0 allows no errors."""
-    if threshold is None:
-        return str(errors)
-    return _with_limit(str(errors), errors <= threshold, f"\u2264{threshold}")
-
-
-LEGEND = (
-    "\u2713 pass  \u2717 fail  "
-    "Limits: <ms for percentiles, \u2264count for errors (\u22640 = no errors allowed)"
-)
-STAT_HEADERS = ["Avg", "Min", "Max", "Std Dev", "+/- Std Dev"]
-
-
-def _or_na(formatter, value):
-    return "N/A" if value is None else formatter(value)
-
-
-def _number_format(number):
-    return f"{number / 1000:.2f}K" if number >= 1000 else f"{number:.2f}"
-
-
-def _percent_format(number):
-    return f"{number:.2f}%"
-
-
-def _latency_row(label, bucket, results, percentiles, error_threshold):
-    """A latency row with a cell for each of `percentiles`; "-" where the
-    row doesn't report that percentile."""
-    by_pct = {p: (t, r) for p, t, r in results}
-    return [
-        label,
-        _or_na(time_unit_format, bucket.resp_time_mean),
-        _or_na(time_unit_format, bucket.resp_time_min),
-        _or_na(time_unit_format, bucket.resp_time_max),
-        _or_na(time_unit_format, bucket.resp_time_stdev),
-        _or_na(_percent_format, bucket.resp_time_within_stdev),
-        *[
-            colorise_result(by_pct[p][1], by_pct[p][0]) if p in by_pct else "-"
-            for p in percentiles
-        ],
-        _errors_cell(bucket.error_total, error_threshold),
-    ]
-
-
-def _req_sec_row(label, bucket):
-    return [
-        label,
-        _or_na(_number_format, bucket.req_sec_mean),
-        _or_na(_number_format, bucket.req_sec_min),
-        _or_na(_number_format, bucket.req_sec_max),
-        _or_na(_number_format, bucket.req_sec_stdev),
-        _or_na(_percent_format, bucket.req_sec_within_stdev),
-        bucket.req_total,
-        bucket.error_total,
-    ]
-
-
-def _report_rows(request_stats_output, percentile_results):
-    """(label, bucket, percentile results, error threshold) for the run as a
-    whole, labelled "*", followed by each configured transaction."""
-    global_results, transaction_results = percentile_results
-    error_thresholds = request_stats_output.transaction_max_errors_thresholds
-    yield (
-        ALL_TRANSACTIONS_KEY,
-        request_stats_output._global,
-        global_results,
-        request_stats_output.max_errors_threshold,
-    )
-    for transaction, bucket in sorted(request_stats_output.transaction_stats.items()):
-        yield (
-            transaction,
-            bucket,
-            transaction_results[transaction],
-            error_thresholds.get(transaction),
+    rows = request_stats_output.benchmark_rows
+    if opts.get("--benchmark"):
+        benchmark.report(
+            rows,
+            request_stats_output._req_total,
+            request_stats_output._scenarios_completed_time - request_stats_output._init_time,
+            request_stats_output._data_transferred,
         )
-
-
-def _report_tables(request_stats_output, percentile_results):
-    rows = list(_report_rows(request_stats_output, percentile_results))
-    # Rows can have different percentile specs, so use the union of them
-    percentiles = sorted({p for _, _, results, _ in rows for p, _, _ in results})
-
-    latency_table = PrettyTable()
-    latency_table.field_names = [
-        "Transaction",
-        *STAT_HEADERS,
-        *[f"{p} %tile" for p in percentiles],
-        "Errors",
-    ]
-    requests_table = PrettyTable()
-    requests_table.field_names = ["Transaction", *STAT_HEADERS, "#Reqs", "#Errs"]
-    for table in (latency_table, requests_table):
-        table.align["Transaction"] = "l"
-
-    for label, bucket, results, error_threshold in rows:
-        latency_table.add_row(
-            _latency_row(label, bucket, results, percentiles, error_threshold),
-            divider=True,
-        )
-        requests_table.add_row(_req_sec_row(label, bucket))
-    return latency_table, requests_table
-
-
-def benchmark_report(request_stats_output, percentile_results):
-    latency_table, requests_table = _report_tables(request_stats_output, percentile_results)
-    data_transfer, data_unit = human_readable_bytes(request_stats_output._data_transferred)
-    print("\n" + "=" * 20 + " MITE Benchmark Report " + "=" * 20, end="\n\n")
-    print("Latency")
-    print(latency_table)
-    print(LEGEND, end="\n\n")
-    print("Req/Sec")
-    print(requests_table, end="\n\n")
-    print("=" * 27 + " Summary " + "=" * 27)
-    print(
-        f"{request_stats_output._req_total} requests in {request_stats_output._scenarios_completed_time - request_stats_output._init_time:.2f}s, {data_transfer:.2f} {data_unit} data transferred",
-        end="\n\n",
-    )
+    if benchmark.check(rows):
+        sys.exit("mite: the test exceeded its benchmark limits")
 
 
 def scenario_test_cmd(opts):
     scenario_spec = opts["SCENARIO_SPEC"]
     config_manager = _create_config_manager(opts)
-    sender = _create_sender(opts)
-    scenarios = _get_scenario_with_kwargs(scenario_spec, config_manager, sender)
-    test_scenarios(scenario_spec, opts, scenarios, config_manager)
+    test_scenarios(
+        scenario_spec,
+        opts,
+        lambda sender: _get_scenario_with_kwargs(scenario_spec, config_manager, sender),
+        config_manager,
+    )
 
 
 def journey_test_cmd(opts):
@@ -460,7 +332,7 @@ def journey_test_cmd(opts):
     test_scenarios(
         journey_spec,
         opts,
-        [(journey_spec, datapool, volumemodel)],
+        lambda sender: [(journey_spec, datapool, volumemodel)],
         _create_config_manager(opts),
     )
 
@@ -475,16 +347,18 @@ def journey_run_cmd(opts):
     test_scenarios(
         journey_spec,
         opts,
-        [(journey_spec, datapool, volume_model)],
+        lambda sender: [(journey_spec, datapool, volume_model)],
         _create_config_manager(opts),
     )
 
 
+@command(SCENARIO_USAGE)
 def scenario_cmd(opts):
     if opts["test"]:
         scenario_test_cmd(opts)
 
 
+@command(JOURNEY_USAGE)
 def journey_cmd(opts):
     if opts["test"]:
         journey_test_cmd(opts)

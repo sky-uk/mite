@@ -145,13 +145,13 @@ STATS = (
 
 Register stats that most tests don't need under `mite_stats_opt_in` instead
 of `mite_stats`; they're only aggregated when named in
-`--stats-include-processors`. You can also add a new kind of stat. See
+`--stats-processors`. You can also add a new kind of stat. See
 {doc}`../stats` for matchers, extractors and custom stat types.
 
 ## Benchmark requests
 
 The exact statistics behind `mite scenario test` and `mite journey test`
-(the console output, `--report` and the `--*-threshold` checks) count
+(the console output and `--benchmark`'s report and limits) count
 requests by message type. Register yours under `mite_benchmark_requests`, as
 a collection of message type names. Each message of those types is one
 request, and the benchmark reads these fields from it:
@@ -226,6 +226,25 @@ def main(argv):
 - Global options go **before** the command name and are handled by mite, e.g.
   `mite --log-level=DEBUG grpc-describe localhost:50051`. Everything after it,
   including `--help`, is yours.
+- Or build the command with `mite.cli.command.command`, as mite's own
+  commands and `mite_recorder`'s `mite recorder` are. It parses your usage
+  text together with the global options, sets up logging and the Python path,
+  and reports mite's option errors in one line; the global options then work
+  before or after the command name, and your function gets the parsed options:
+
+  ```python
+  from mite.cli.command import command
+
+  @command(__doc__)
+  def main(opts):
+      describe(opts["SERVICE_ADDRESS"], float(opts["--timeout"]))
+  ```
+
+  Your command's `--help` lists the global options after yours, so leave them
+  out of your usage text.
+- Give your usage text examples, as `mite`'s own commands do. With docopt,
+  don't let a line in it start with an option (e.g. a wrapped example):
+  docopt reads such a line as another definition of that option.
 - `mite --help` lists the commands installed plugins add.
 - mite's own commands always win: a plugin command with the same name as one
   of them is never run.
@@ -257,3 +276,18 @@ mite repository, `test/test_core_isolation.py` fails if any module in
 `mite/` imports a plugin package (`mite_*`), even inside a function. If a
 plugin needs something from core that isn't there, add a generic extension
 point to core rather than plugin-specific code.
+
+## Processors or commands?
+
+To handle the messages of a test (keep some of them, forward them, alert on
+them), ship a **processor**: a class with `process_message` and/or
+`process_raw_message` (see {doc}`../components`). It then works everywhere
+without more code: in a test on one machine with
+`mite scenario test ... --processor=mite_myplugin:MyProcessor`, and in a
+distributed test in its own `mite receiver --processor=mite_myplugin:MyProcessor`.
+
+Also ship a **command** only when your processor is a role operators deploy the
+same way every time, so it deserves a name and options of its own. That's
+what `mite_recorder` does: `mite recorder --in-socket=S --dir=D` runs its
+`Recorder` processor in a receiver, in a few lines built with
+`mite.cli.command.command`.

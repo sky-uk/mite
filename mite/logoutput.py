@@ -1,13 +1,12 @@
 import importlib.metadata
 import logging
-import math
 import statistics
 import time
-from collections import defaultdict
-from dataclasses import dataclass, field
 
+from .benchmark import RUN, load_benchmark
+from .benchmark import percentile as percentile_of
 from .message_types import ERRORS
-from .utils import log_missing_dependencies, missing_dependency, spec_import
+from .utils import log_missing_dependencies, missing_dependency
 
 logger = logging.getLogger(__name__)
 
@@ -15,10 +14,15 @@ BENCHMARK_REQUESTS_ENTRY_POINT_GROUP = "mite_benchmark_requests"
 
 
 class MsgOutput:
-    def __init__(self, opts):
+    """A processor that logs exceptions raised in journeys at WARNING, and
+    every other message at DEBUG."""
+
+    def __init__(self):
         self._logger = logging.getLogger("MSG")
 
     def process_message(self, msg):
+        # Other processors get the same dict, so take the fields from a copy
+        msg = dict(msg)
         stacktrace = msg.pop("stacktrace", None)
         if stacktrace and self._logger.isEnabledFor(logging.WARNING):
             message = msg.pop("message", None)
@@ -35,150 +39,16 @@ class MsgOutput:
 
 
 class DebugMessageOutput:
-    def __init__(self, opts):
+    """A processor that logs the text of debug_console_message messages,
+    which a journey can send with ctx.send("debug_console_message", text=...)."""
+
+    def __init__(self):
         self._logger = logging.getLogger("Debug Logger")
 
     def process_message(self, message):
         text = message.get("text")
         if message.get("type") == "debug_console_message" and text:
             self._logger.info(text)
-
-
-# Keep in sync with the --benchmark-percentiles default in mite/__main__.py
-DEFAULT_BENCHMARK_PERCENTILES = "50:0,90:0,98:0,99:0"
-# Config key for the settings that apply to the run as a whole
-ALL_TRANSACTIONS_KEY = "*"
-# Setting name for an error threshold, matching --max-errors-threshold
-MAX_ERRORS_THRESHOLD_KEY = "max_errors_threshold"
-
-
-@dataclass
-class BenchmarkSpec:
-    """Percentile thresholds and an optional error threshold.
-
-    `percentiles` is [(percentile, threshold_ms), ...], a threshold of 0
-    meaning report only. `max_errors_threshold` of None means errors aren't
-    checked; 0 means no errors are allowed.
-    """
-
-    percentiles: list = field(default_factory=list)
-    max_errors_threshold: int = None
-
-
-def _validated(pct_thresholds, source):
-    for percentile, threshold in pct_thresholds:
-        if not 1 <= percentile <= 99:
-            raise ValueError(f"{source}: percentile {percentile} must be between 1 and 99")
-        if threshold < 0:
-            raise ValueError(f"{source}: threshold {threshold} must not be negative")
-    return pct_thresholds
-
-
-def _parse_pct_spec(spec):
-    """Parse a "percentile:threshold_ms,..." string into [(int, int), ...]."""
-    if not spec:
-        return []
-    return _validated(
-        [
-            (int(percentile), int(threshold))
-            for percentile, threshold in (p.split(":") for p in spec.split(","))
-        ],
-        spec,
-    )
-
-
-def _benchmark_spec_from_dict(settings, source):
-    """Integer keys are percentiles; string keys are named settings."""
-    if not isinstance(settings, dict):
-        raise ValueError(
-            f"{source}: expected a {{percentile: threshold_ms}} dict, got {settings!r}"
-        )
-    spec = BenchmarkSpec()
-    for key, value in settings.items():
-        if key == MAX_ERRORS_THRESHOLD_KEY:
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(
-                    f"{source}: {MAX_ERRORS_THRESHOLD_KEY} must be a non-negative "
-                    f"integer, got {value!r}"
-                )
-            spec.max_errors_threshold = value
-        elif isinstance(key, str):
-            raise ValueError(
-                f"{source}: unknown setting {key!r}; expected an integer percentile "
-                f"or {MAX_ERRORS_THRESHOLD_KEY!r}"
-            )
-        else:
-            spec.percentiles.append((int(key), int(value)))
-    _validated(spec.percentiles, source)
-    return spec
-
-
-def load_benchmark_percentiles(value):
-    """Resolve --benchmark-percentiles into (run_spec, {transaction: spec}).
-
-    Both are BenchmarkSpecs.
-
-    `value` is either the inline "percentile:threshold_ms,..." format, or a mite
-    spec ("module:attribute") naming a flat dict keyed by transaction name,
-    matched exactly (nested transactions use their full "outer :: inner" name):
-
-        {
-            "*": {50: 0, 90: 200, "max_errors_threshold": 5},
-            "Login": {90: 300, 99: 800, "max_errors_threshold": 0},
-            "Login :: Fetch token": {99: 500},
-        }
-
-    "*" sets the percentiles for the whole run only, exactly as the inline
-    format does; it is a literal key, not a wildcard pattern. Its
-    max_errors_threshold overrides --max-errors-threshold. Only transactions
-    with their own entry are tracked, reported and checked against thresholds;
-    a transaction's errors are only checked if it sets max_errors_threshold.
-
-    Module names can't start with a digit, which distinguishes the two forms.
-    """
-    # TODO: discuss whether we're happy with this flat "*" + transaction name
-    # keyed dict as the DSL for benchmark thresholds, and whether the option
-    # needs renaming now that it also holds error thresholds.
-    value = value or DEFAULT_BENCHMARK_PERCENTILES
-    if value[0].isdigit():
-        return BenchmarkSpec(_parse_pct_spec(value)), {}
-
-    config = spec_import(value)
-    if not isinstance(config, dict):
-        raise ValueError(
-            f"--benchmark-percentiles spec {value} must refer to a dict, "
-            f"got {type(config).__name__}"
-        )
-    run_spec = (
-        _benchmark_spec_from_dict(
-            config[ALL_TRANSACTIONS_KEY], f"{value}[{ALL_TRANSACTIONS_KEY!r}]"
-        )
-        if ALL_TRANSACTIONS_KEY in config
-        else BenchmarkSpec(_parse_pct_spec(DEFAULT_BENCHMARK_PERCENTILES))
-    )
-    transaction_specs = {
-        transaction: _benchmark_spec_from_dict(settings, f"{value}[{transaction!r}]")
-        for transaction, settings in config.items()
-        if transaction != ALL_TRANSACTIONS_KEY
-    }
-    return run_spec, transaction_specs
-
-
-def _percentile(sorted_values, percentile):
-    """The percentile of already-sorted values, interpolating linearly between
-    the two nearest samples, so the result is always within the observed
-    range. None without samples."""
-    if not sorted_values:
-        return None
-    assert 0 <= percentile <= 100
-    index = (percentile / 100) * (len(sorted_values) - 1)
-    fraction, index = math.modf(index)
-    index = int(index)
-    if fraction == 0:
-        return sorted_values[index]
-    a = sorted_values[index]
-    b = sorted_values[index + 1]
-    return a + (b - a) * fraction
 
 
 class _StatsBucket:
@@ -216,13 +86,6 @@ class _StatsBucket:
         self.recent_resp_times.clear()
         self.req_recent = 0
         self.error_recent = 0
-
-    def percentiles(self, pct_thresholds):
-        """Return [(percentile, threshold, value_or_None), ...]."""
-        if len(self.resp_times) < 2:
-            return [(p, t, None) for p, t in pct_thresholds]
-        resp_times = sorted(self.resp_times)
-        return [(p, t, _percentile(resp_times, p)) for p, t in pct_thresholds]
 
     @property
     def resp_time_mean(self):
@@ -283,34 +146,25 @@ def _within_stdev(samples):
 
 
 class GenericStatsOutput:
-    def __init__(self, opts, period=2):
+    """A processor that logs request stats every `period` seconds (unless
+    `hide_constant_logs`), and keeps them for the benchmark: see
+    mite.benchmark for `benchmark`, the --benchmark value."""
+
+    def __init__(self, benchmark=None, hide_constant_logs=False, period=2):
         self._period = period
-        # get the state of the journey_logging attribute from the
-        # opts dictionary
-        self._journey_logging = opts.get("--journey-logging", False)
-        if self._journey_logging is not False:
-            self._journey_logging = True
-        self._hide_constant_logs = opts.get("--hide-constant-logs")
-        self._report = opts.get("--report")
+        self._hide_constant_logs = hide_constant_logs
         self._logger = logging.getLogger(f"{self.log_name} Stats")
         self._init_time = time.time()
         self._start_t = None
         self._scenarios_completed_time = 0
         self._global = _StatsBucket()
-        self._error_journeys = defaultdict(int)
         self._without_total_time = set()
-        # TODO: decide whether a transaction's percentiles should stand alone
-        # (current behaviour) or be merged over the "*" percentiles.
-        self._run_spec, self._transaction_specs = load_benchmark_percentiles(
-            opts.get("--benchmark-percentiles")
-        )
-        self._cli_max_errors_threshold = int(opts.get("--max-errors-threshold") or 0)
-        # Only configured transactions are tracked, keyed by their full (nested)
-        # name; they're reported even with no samples. Everything else only
-        # counts towards the global stats.
-        # TODO: consider also rolling nested transactions up into their parents.
+        self.benchmark = load_benchmark(benchmark)
+        # Only transactions in the benchmark are tracked, keyed by their full
+        # (nested) name; they're reported even with no samples. Everything
+        # else only counts towards the run's stats.
         self._transactions = {
-            transaction: _StatsBucket() for transaction in self._transaction_specs
+            transaction: _StatsBucket() for transaction in self.benchmark if transaction != RUN
         }
 
     def _pct(self, percentile):
@@ -318,7 +172,7 @@ class GenericStatsOutput:
 
         Requires that the recent response times are sorted.
         """
-        value = _percentile(self._global.recent_resp_times, percentile)
+        value = percentile_of(self._global.recent_resp_times, percentile)
         return "None" if value is None else f"{value:.6f}"
 
     @property
@@ -333,10 +187,6 @@ class GenericStatsOutput:
             self._logger.info(
                 f"Total> #Reqs:{recent.req_total} #Errs:{recent.error_total}"
             )
-        # only output journey logs if the --journey_logging switch is set
-        if self._journey_logging:
-            for journey, errors in self._error_journeys.items():
-                self._logger.info(f"Total errors for {journey} :{errors}")
         if not self._hide_constant_logs:
             self._logger.info(
                 f"Last {self._period} Secs> #Reqs:{recent.req_recent} #Errs:{recent.error_recent} "
@@ -397,8 +247,6 @@ class GenericStatsOutput:
         elif msg_type in ERRORS:
             for bucket in self._buckets_for(message):
                 bucket.add_error()
-            if self._journey_logging:
-                self._error_journeys[message.get("journey")] += 1
 
     def _ignore_without_total_time(self, msg_type):
         # A plugin may send a request message without a total_time when the
@@ -415,38 +263,14 @@ class GenericStatsOutput:
         return dict(self._transactions)
 
     @property
-    def percentiles_by_transaction(self):
-        return {
-            transaction: bucket.percentiles(
-                self._transaction_specs[transaction].percentiles
-            )
-            for transaction, bucket in self._transactions.items()
-        }
+    def benchmark_rows(self):
+        """(name, stats, Checks) for the run, as "*", then each transaction
+        in the benchmark."""
+        return [
+            (RUN, self._global, self.benchmark[RUN]),
+            *((name, self._transactions[name], self.benchmark[name]) for name in sorted(self._transactions)),
+        ]
 
-    @property
-    def percentiles_list_resp_time_store(self):
-        if not self._global.resp_times:
-            return []
-        return self._global.percentiles(self._run_spec.percentiles)
-
-    @property
-    def max_errors_threshold(self):
-        """The run's error threshold: the "*" config's max_errors_threshold if
-        set, otherwise --max-errors-threshold. 0 allows no errors."""
-        if self._run_spec.max_errors_threshold is not None:
-            return self._run_spec.max_errors_threshold
-        return self._cli_max_errors_threshold
-
-    @property
-    def transaction_max_errors_thresholds(self):
-        """{transaction: max_errors_threshold} for transactions that set one."""
-        return {
-            transaction: spec.max_errors_threshold
-            for transaction, spec in self._transaction_specs.items()
-            if spec.max_errors_threshold is not None
-        }
-
-    # Run-level accessors, returning 0 rather than None for threshold checks
     @property
     def _req_total(self):
         return self._global.req_total
@@ -455,45 +279,6 @@ class GenericStatsOutput:
     def _data_transferred(self):
         return self._global.data_transferred
 
-    @property
-    def _resp_time_min(self):
-        return self._global.resp_time_min or 0
-
-    @property
-    def _resp_time_max(self):
-        return self._global.resp_time_max or 0
-
-    @property
-    def _req_sec_min(self):
-        return self._global.req_sec_min or 0
-
-    @property
-    def _req_sec_max(self):
-        return self._global.req_sec_max or 0
-
-    @property
-    def mean_resp_time(self):
-        return self._global.resp_time_mean or 0
-
-    @property
-    def req_sec_mean(self):
-        return self._global.req_sec_mean or 0
-
-    @property
-    def resp_time_standard_deviation(self):
-        return self._global.resp_time_stdev or 0
-
-    @property
-    def req_sec_standard_deviation(self):
-        return self._global.req_sec_stdev or 0
-
-    @property
-    def resp_time_within_standard_deviation(self):
-        return self._global.resp_time_within_stdev or 0
-
-    @property
-    def req_sec_within_standard_deviation(self):
-        return self._global.req_sec_within_stdev or 0
 
 
 def load_benchmark_request_types():
@@ -526,6 +311,6 @@ class RequestStatsOutput(GenericStatsOutput):
 
     log_name = "Request"
 
-    def __init__(self, opts, period=2):
-        super().__init__(opts, period)
+    def __init__(self, benchmark=None, hide_constant_logs=False, period=2):
+        super().__init__(benchmark, hide_constant_logs, period)
         self.message_types = load_benchmark_request_types()

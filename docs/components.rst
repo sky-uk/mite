@@ -30,19 +30,25 @@ to each of N outgoing sockets.  It is usually the first component to
 start.  The controller and runners feed their logs into the duplicator
 and cannot run without it.  Only one duplicator can run at a time.
 
-To start the duplicator with one inbound socket (``--message-socket``)
-and two outbound sockets (the remaining arguments) for the stats and
-collector components, run the following.
+To start the duplicator with one in socket and two out sockets, for the
+stats and collector components, run the following.
 
 .. code-block:: sh
 
-   mite duplicator --message-socket=tcp://0.0.0.0:14302 tcp://127.0.0.1:14303 tcp://127.0.0.1:14304
+   mite duplicator --in-socket=tcp://0.0.0.0:14302 --out-socket=tcp://0.0.0.0:14303 --out-socket=tcp://0.0.0.0:14304
+
+Every component that passes messages on names its sockets the same way:
+``--in-socket`` for where its messages come from and ``--out-socket`` for
+where it sends them.  The duplicator and the exporter bind their sockets;
+every other component connects to one of theirs.  The controller and its
+runners also share ``--controller-socket``.  Each command's ``--help``
+gives its defaults.
 
 Stats
 -----
 
 The mite stats component aggregates statistics out of the messages
-passed from the collector.  As many stats daemons can be run as is
+passed on by the duplicator.  As many stats daemons can be run as is
 necessary to achieve desired throughput. It can be passed an optional
 in and out socket, but in our case we'll just run it with default
 sockets.
@@ -51,112 +57,139 @@ sockets.
 
     mite stats
 
-The default in socket is ``tcp://127.0.0.1:14304``` which we previously
+The default in socket is ``tcp://127.0.0.1:14304``, which we previously
 told our duplicator to output on.  The default output socket is on
 port 14305.
 
-Collector
----------
-
-The mite collector is an optional component designed to write the raw
-logs to files.  It defaults to writing 10000 log lines to a file before
-rolling and timestamping the file.  The most recent file is named
-``current``.  Again, as many of these can be run as is necessary to
-achieve throughput.  However, each collector must be passed a different
-``--collector-dir``, to avoid them overwriting each otherʼs logs.  The
-log lines will be round-robined across all the collectorsʼ output
-directories.
-
-.. code-block:: sh
-
-   mite collector --collector-dir mite-logs
-
-.. _recorder-component:
-
-Recorder
---------
-
-The mite recorder is an optional component designed to record data to
-disk.  It can be used for storing values created during
-:ref:`data creation scenarios <data-creation-scenarios>`, handling
-messages of the type ``data_created`` to write data and ``purge_data``
-to delete old recorded values.  There is an optional ``--recorder-dir``
-argument to specify a folder where files are created.
-
-.. code-block:: sh
-
-   mite recorder
-
-Logs are compressed with `msgpack`_; the repo includes a ``cat_msgpack.py``
-script for quickly dumping their contents (but the most common usage will
-be to read them in programmatically in test journey files).  We could also
-have specified an optional inbound socket but here we are relying on the
-default of ``tcp://127.0.0.1:14303``, previously specified as an output
-socket for the duplicator.
-
-.. _msgpack: https://msgpack.org/index.html
-
 .. _receiver-component:
 
-Receiver
---------
+Receiver and processors
+-----------------------
 
-The mite receiver component is a generic mechanism that can perform tasks
-not limited to fulfilling a single role (eg. stats, collector). This allows
-changing a mite pipeline more easily, without introducing new processes and
-network components. A ``mite.cli.receiver`` instance can have multiple custom
-``processors`` connected to it as either listeners or raw listeners and can
-dispatch incoming messages to them.
+**Processors are how you extend what mite does with the messages of a
+test**: keep them, forward them somewhere, alert on them.  You write a
+processor once and it runs in a test on one machine (the test commands'
+``--processor``) and in a distributed test (``mite receiver``).  To ship one
+in a plugin, see :doc:`plugins/writing`.
+
+.. note::
+
+   These processors handle messages.  They aren't the *stats processors*
+   that ``mite stats`` and ``--stats-processors`` choose, which are sets
+   of stat definitions that plugins register (see :doc:`stats`).
+
+``mite receiver`` reads the messages from one of the duplicatorʼs out
+sockets and passes them to a **processor**: by default the collector,
+which keeps them in files.  ``--processor`` names another, as a class or
+factory (``module:attribute``), optionally called with literal arguments,
+which are parsed rather than evaluated:
 
 .. code-block:: sh
 
-   mite receiver tcp://127.0.0.1:14303 \
-    --processor=my.custom.processors:StatsProcessor \
-    --processor=my.custom.processors:CollectorProcessor
+   # the collector, with its defaults: like mite collector before 4.0
+   mite receiver --in-socket=tcp://127.0.0.1:14303
 
-   mite receiver tcp://127.0.0.1:14310 \
-    --processor=my.custom.processors:PrintProcessor
+   mite receiver --in-socket=tcp://127.0.0.1:14303 \
+       --processor='mite.processors.collector:Collector("mite-logs", roll_after=10000)'
 
-**Example custom processors:**
+   mite receiver --in-socket=tcp://127.0.0.1:14307 --processor=my_tests.processors:PrintProcessor
+
+**Each receiver runs one processor.**  For more than one, run more than one
+receiver, each on its own duplicator out socket (or sharing one, if they
+should share the messages; see below).
+
+A processor has a ``process_message(message)`` method, given each message
+as a dict, and/or a ``process_raw_message(raw)`` method, given it as
+msgpack bytes.  If it has a ``close()`` method, thatʼs called when the
+receiver stops (on SIGINT or SIGTERM).  The test commands take the same
+``--processor`` option, adding to the processors they always use; there
+it's repeatable, as a test runs in one process.
 
 .. code-block:: python
 
-    import os
-    from uuid import uuid4
+   # my_tests/processors.py
+   class PrintProcessor:
+       def process_message(self, message):
+           print(message)
 
-    from mite import collector
-    from mite.stats import Aggregator
-    from mite.zmq import Sender
+mite has one processor of its own, the collector.  Plugins can provide
+others, which are used the same way: ``mite_recorder`` keeps the test data
+that data creation journeys create (see :doc:`plugins/recorder`).
+
+Collector
+~~~~~~~~~
+
+``mite.processors.collector:Collector`` writes every message to files, for reading
+with ``mite cat``:
+
+.. code-block:: python
+
+   Collector(target_dir="collector_data", roll_after=100000, collector_id=None,
+             filter_fn=None, use_json=False)
+
+It writes to ``current`` in ``target_dir``, which is moved aside every
+``roll_after`` messages to a file named after its start and end times (and
+``collector_id``, if given).  ``filter_fn`` is a function, or its
+``module:attribute`` spec, given each message as msgpack bytes; only those
+it returns true for are written.  ``use_json`` writes JSON lines rather
+than msgpack.
+
+To keep up with more messages, run several receivers with collectors on
+the same duplicator out socket: the messages are shared between them.
+Give each its own ``target_dir``, or they overwrite each otherʼs files.
+
+Configuring processors in code
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``--processor`` arguments can only be literals.  For anything more, such
+as a filter function or a setting computed at start-up, write a function
+that returns the processor and name it, without arguments:
+
+.. code-block:: python
+
+   # my_tests/receivers.py
+   import os
+
+   import msgpack
+
+   from mite.processors.collector import Collector
 
 
-    class StatsProcessor:
-        def __init__(self):
-            sender = Sender()
-            sender.bind("tcp://127.0.0.1:14310")
-            self.stats = Aggregator([sender])
+   def _is_error(raw):
+       # The collector's filter is given each message as msgpack bytes
+       return msgpack.unpackb(raw, raw=False).get("type") in ("error", "exception")
 
-        def process_message(self, message):
-            return self.stats.process(message)
 
-    class CollectorProcessor:
-        def __init__(self):
-            self.collector = collector.Collector(collector_id=str(uuid4()))
+   def error_logs():
+       return Collector("error-logs", filter_fn=_is_error, use_json=True)
 
-        def process_raw_message(self, message):
-            return self.collector.process_raw_message(message)
 
-    class PrintProcessor:
-        def process_message(self, message):
-            print(message)
+   def all_logs():
+       # A directory from the environment, e.g. set by the deployment
+       return Collector(os.environ.get("LOG_DIR", "collector_data"))
+
+.. code-block:: sh
+
+   mite receiver --in-socket=tcp://duplicator:14303 --processor=my_tests.receivers:error_logs
+   mite receiver --in-socket=tcp://duplicator:14307 --processor=my_tests.receivers:all_logs
+
+The same works with the test commands' ``--processor``.  It also avoids
+quoting: a bare ``module:attribute`` needs none, which helps where the
+command line passes through another layer, such as a shell ``eval`` in a
+container entrypoint.
+
+A factory can also return your own processor class with any setup it
+needs; it only has to have ``process_message`` and/or
+``process_raw_message``.
 
 Plugin commands
 ---------------
 
 Plugins can add their own ``mite`` commands through the ``mite_commands``
 entry point group, without changing mite. Each entry point names a function
-called with the command line from the command name onwards; the global
-``[options]`` before the command name apply as usual. ``mite --help`` lists
-the commands installed plugins add. For example, ``mite_browser`` adds
+called with the command line from the command name onwards, the same as
+mite's own commands; the global options before the command name apply as
+usual. ``mite --help`` lists the commands installed plugins add. For example, ``mite_browser`` adds
 ``mite har``:
 
 .. code-block:: toml

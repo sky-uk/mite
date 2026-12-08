@@ -282,6 +282,179 @@ Journeys written for the old fork work unchanged:
 - `mite_dns_time` (never registered); replaced by
   `mite_http_dns_time_seconds` in `mite_http_extended`.
 
+#### feature/cli-rework-4.0
+
+<!-- merged: feature/cli-rework-4.0 -->
+
+Fewer options, each doing more, and help for each command.
+
+##### Replaces earlier entries
+
+- feature/stats-pipeline-4.0: `--stats-include-processors` (including on
+  `mite influxdb init`) is now `--stats-processors`, and
+  `--stats-exclude-processors` is removed.
+- feature/stats-pipeline-4.0: the `--benchmark-percentiles` spec form,
+  `--report` and the `--*-threshold` options are now `--benchmark`; spec
+  dicts use `"p90"`-style keys and `"errors"` instead of integer keys and
+  `"max_errors_threshold"`.
+- feature/stats-pipeline-4.0: `--message-processors` (and its
+  `mite_finagle.logoutput:FinagleStatsOutput` and `RequestStatsOutput`
+  entries) is replaced by `--processor`, which adds to the test commands'
+  built-in processors; `RequestStatsOutput` is always one of them.
+
+##### Breaking changes
+
+- **`--benchmark`** replaces `--report`, `--benchmark-percentiles`,
+  `--max-errors-threshold`, `--max-response-time-threshold`,
+  `--mean-response-time-threshold`,
+  `--standard-deviation-response-time-threshold` and
+  `--standard-deviation-req-sec-threshold`. It takes one dict of settings,
+  as inline JSON, a `.json` file or a `module:attribute` spec, and prints
+  the report:
+  - keys `p1`-`p99`, `mean`, `max`, `stdev` (ms), `rps_stdev` (req/s) and
+    `errors`; each value is the most allowed, or `null` to report only
+    (`0` no longer means "not checked");
+  - a flat dict applies to the whole run; a dict keyed by `"*"` and
+    transaction names sets each one, and every key works for both (mean,
+    max and the standard deviations were whole-run only);
+  - a value equal to its limit passes (percentiles failed when equal);
+  - percentile limits are checked whether or not the report is printed;
+  - unchanged: the whole run reports p50/p90/p98/p99 unless it names
+    percentiles, and allows no errors unless it sets `errors`.
+- **`--stats-processors`** replaces `--stats-include-processors`:
+  `--stats-processors=mite,mite_http` uses only those. Excluding is
+  removed (`--stats-exclude-processors`, and the `exclude` argument of
+  `mite.stats.Aggregator` and `load_stats_entry_points`): list the
+  processors to use instead.
+- **`--tuning`** replaces `--spawn-rate`, `--max-loop-delay`,
+  `--delay-start-seconds` and `--runner-max-journeys`:
+  `--tuning=spawn_rate=200000,max_journeys=500`. Each command accepts only
+  the keys it uses. `--min-loop-delay` is removed; it did nothing.
+- **`--in-socket` and `--out-socket`** name every component's message
+  sockets: where its messages come from and where it sends them. They
+  replace `--message-socket`, `--stats-in-socket`, `--stats-out-socket`,
+  `--collector-socket`, `--recorder-socket`, the duplicator's `OUT_SOCKET`
+  arguments (now repeated `--out-socket`) and the receiver's
+  `RECEIVE_SOCKET` argument (now `--in-socket`). Defaults are unchanged.
+  `--controller-socket` stays.
+- **Processors.** `mite receiver` subscribes to a duplicator and runs one
+  processor: by default the collector, so `mite receiver` alone does what
+  `mite collector` did, on the same default socket (`tcp://127.0.0.1:14303`).
+  `--processor` names another, as a class or factory, optionally called
+  with literal arguments (parsed with `ast`, not evaluated):
+  `--processor='mite.processors.collector:Collector("logs", roll_after=10000)'`.
+  For more than one processor, run more than one receiver. The receiver's
+  `--processor` is no longer repeatable.
+  - **`mite collector` is removed**, with `--collector-dir`,
+    `--collector-roll`, `--collector-filter` and `--collector-use-json`:
+    use `mite receiver`, giving the collector's arguments in `--processor`
+    to change its settings.
+  - **The test commands take `--processor`**, adding to the processors
+    they always use (the benchmark's stats and message logging). It
+    replaces `--message-processors`.
+  - **Test commands no longer collect or record by default.** They wrote
+    every message to `collector_data/`, and kept created test data in
+    `recorder_data/`; add the processors to do either.
+  - **`mite.collector` moves to `mite.processors.collector`**, beside
+    `mite.processors`, which loads processors.
+- **The recorder becomes the `mite_recorder` plugin.** It keeps the test
+  data data creation journeys create, a Sky ID way of managing test data
+  rather than something the framework needs, so it moves out of core. It
+  still ships with mite, with no extra to install:
+  - `mite recorder --in-socket=S --dir=D` (a plugin command) replaces
+    `mite recorder --recorder-socket=S --recorder-dir=D`;
+  - `--processor=mite_recorder:Recorder` adds it to a test;
+  - `from mite_recorder import Recorder` replaces `from mite.recorder
+    import Recorder`, and `mite_recorder.message_types` names
+    `DATA_CREATED` and `PURGE_DATA`.
+  See `docs/plugins/recorder.md`.
+  - `RequestStatsOutput`, `GenericStatsOutput` (and `FinagleStatsOutput`),
+    `MsgOutput` and `DebugMessageOutput` take keyword arguments rather
+    than the options dict, e.g.
+    `RequestStatsOutput(benchmark=..., hide_constant_logs=...)`.
+- **Scenario senders in test mode.** A scenario function that takes a
+  `sender` gets the in-process receiver in `scenario test`, so its
+  messages reach the stats and processors. The test commands lose
+  `--out-socket`, which connected that sender to a socket usually
+  nothing listened on.
+- **`--journey-logging` is removed.** The stats count errors per journey
+  (`mite_journey_error_total`).
+- **`--memory-tracing` becomes `MITE_MEMORY_TRACING=SECONDS`**, the
+  interval between memory reports (it was fixed at 60 seconds).
+- **Options belong to commands.** Each command accepts only its own
+  options, plus the global `--log-level`, `--exclude-working-directory` and
+  `--message-backend`, which can go before or after the command name. For
+  example `mite runner --report` is now an error.
+- `mite.logoutput`'s benchmark settings API (`load_benchmark_percentiles`,
+  `BenchmarkSpec`, the threshold properties of `RequestStatsOutput`) and
+  `mite.cli.test`'s report functions move to `mite.benchmark`.
+  `RequestStatsOutput.benchmark_rows` gives the rows to check and report.
+
+##### Added
+
+- `mite COMMAND --help` shows that command's options and examples; `mite
+  --help` lists the commands and the global options (39 lines, from 126).
+- `mite --version` prints the version (it printed nothing).
+- `docs/environment.md` lists every environment variable mite reads, and
+  explains memory tracing.
+
+##### Fixed
+
+- `mite influxdb init`'s exit status is the process's (it always exited 0).
+- A bad `--benchmark` or `--tuning` value, and a test exceeding its
+  limits, end with a one-line message rather than a traceback.
+- Help texts corrected against the code (which components bind and which
+  connect, what the recorder keeps, what `--max-loop-delay` means to the
+  controller and the runner).
+- `mite receiver` passed processors with only `process_raw_message`
+  decoded messages; it now passes them msgpack bytes. It also stops on
+  SIGINT or SIGTERM and closes its processors.
+- `MsgOutput` popped fields off the messages it logged, so at DEBUG the
+  processors after it, including the stats outputs, got messages without
+  a `type`.
+- `mite cat` stops quietly when its reader closes the pipe (e.g. `| head`).
+- `Recorder()` with no directory wrote to `recorded_data`; it defaults to
+  `recorder_data`, as `mite recorder` did. It also closes each file after
+  appending to it.
+- A plugin command made with `mite.cli.command.command`, as mite's own
+  are, gets the global options wherever they are on the command line; the
+  dispatcher passed it only those after its name.
+- The data creation guide awaited `ctx.send(...)`, which isn't a
+  coroutine.
+
+##### Migration
+
+| 3.x / earlier 4.0 | 4.0 |
+|---|---|
+| `--report --max-errors-threshold=25 --benchmark-percentiles=50:0,90:400,98:1100,99:0` | `--benchmark='{"p50": null, "p90": 400, "p98": 1100, "p99": null, "errors": 25}'` |
+| `--max-response-time-threshold=2000 --mean-response-time-threshold=300` | `--benchmark='{"max": 2000, "mean": 300}'` |
+| `--standard-deviation-response-time-threshold=50 --standard-deviation-req-sec-threshold=5` | `--benchmark='{"stdev": 50, "rps_stdev": 5}'` |
+| `--benchmark-percentiles=my.module:spec` with `{"*": {90: 400, "max_errors_threshold": 5}, "Login": {99: 800}}` | `--benchmark=my.module:spec` with `{"*": {"p90": 400, "errors": 5}, "Login": {"p99": 800}}` |
+| a `0` percentile threshold (report only) | `null` |
+| `--stats-include-processors=mite,mite_http` | `--stats-processors=mite,mite_http` |
+| `--stats-exclude-processors=mite_kafka` | `--stats-processors=` listing the ones to use |
+| `--spawn-rate=200000 --delay-start-seconds=5` | `--tuning=spawn_rate=200000,delay_start=5` |
+| `--runner-max-journeys=500 --max-loop-delay=0.5` | `--tuning=max_journeys=500,max_loop_delay=0.5` |
+| `--min-loop-delay=N` | remove it |
+| controller, runner, scenario/journey test: `--message-socket=S` | `--out-socket=S` |
+| `mite duplicator --message-socket=S1 S2 S3` | `mite duplicator --in-socket=S1 --out-socket=S2 --out-socket=S3` |
+| `mite stats --stats-in-socket=S1 --stats-out-socket=S2` | `mite stats --in-socket=S1 --out-socket=S2` |
+| `mite exporter --stats-out-socket=S` | `mite exporter --in-socket=S` |
+| `mite receiver S --processor=P` | `mite receiver --in-socket=S --processor=P` |
+| `mite receiver S --processor=P1 --processor=P2` | one `mite receiver --in-socket=... --processor=...` per processor |
+| `mite collector --collector-socket=S` | `mite receiver --in-socket=S` |
+| `mite collector --collector-socket=S --collector-dir=D --collector-roll=N --collector-filter=F --collector-use-json` | `mite receiver --in-socket=S --processor='mite.processors.collector:Collector("D", roll_after=N, filter_fn="F", use_json=True)'` |
+| `mite recorder --recorder-socket=S --recorder-dir=D` | `mite recorder --in-socket=S --dir=D` |
+| `mite scenario test ... --message-processors=mite.logoutput:RequestStatsOutput,mite.logoutput:MsgOutput,X` | `mite scenario test ... --processor=X` |
+| test commands' `--collector-dir=D` (always on) | `--processor='mite.processors.collector:Collector("D")'` (only when wanted) |
+| test commands' `--recorder-dir=D` (always on) | `--processor='mite_recorder:Recorder("D")'` (only when wanted) |
+| test commands' `--out-socket` / `--message-socket` | remove it |
+| `--journey-logging` | remove it; see `mite_journey_error_total` |
+| `--memory-tracing` | `MITE_MEMORY_TRACING=60` |
+| `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
+| `from mite.collector import Collector` | `from mite.processors.collector import Collector` |
+| `from mite.recorder import Recorder` | `from mite_recorder import Recorder` |
+
 ## [2.12.0] - 2026-10-27
 
 Non-breaking prep for the dependency slim above.

@@ -4,12 +4,32 @@ import os
 import time
 from itertools import count
 
-from .utils import unpack_msg
+from ..utils import spec_import, unpack_msg
 
 logger = logging.getLogger(__name__)
 
 
 class Collector:
+    """A processor that writes every message to files in `target_dir`, for
+    reading with ``mite cat``: to ``current``, which is moved aside to a
+    file named after its start and end times every `roll_after` messages.
+
+    Args:
+        target_dir: Directory to write to.
+        roll_after: Messages per file.
+        collector_id: Added to the names of the files moved aside, to tell
+            several collectors' files apart.
+        filter_fn: A function, or its spec (``module:attribute``), given
+            each message as msgpack bytes; only those it returns true for
+            are written.
+        use_json: Write JSON lines rather than msgpack.
+
+    Example::
+
+        mite receiver --in-socket=tcp://duplicator:14303 \\
+            --processor='mite.processors.collector:Collector("collector_data", roll_after=10000)'
+    """
+
     def __init__(
         self,
         target_dir=None,
@@ -25,15 +45,19 @@ class Collector:
         self._roll_after = roll_after
         os.makedirs(self._target_dir, exist_ok=True)
         self._collector_id = collector_id
-        self._filter_fn = filter_fn
+        self._filter_fn = spec_import(filter_fn) if isinstance(filter_fn, str) else filter_fn
         self._use_json = use_json
 
         self._current = None
         self._file_counter = count()
         self._rotate_current_file()
 
+    def close(self):
+        if self._current:
+            self._current.close()
+
     def __del__(self):
-        self._current.close()
+        self.close()
 
     @property
     def _current_fn(self):

@@ -54,7 +54,6 @@ class Runner:
         self,
         transport,
         msg_sender,
-        loop_wait_min=0.01,
         loop_wait_max=0.5,
         max_work=None,
         loop=None,
@@ -65,7 +64,6 @@ class Runner:
         self._work = {}
         self._datapool_proxies = {}
         self._stop = False
-        self._loop_wait_min = loop_wait_min
         self._loop_wait_max = loop_wait_max
         self._max_work = max_work
         self._fixture_registry = {}
