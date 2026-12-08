@@ -3,6 +3,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -12,6 +13,7 @@ from mite_browser.har_to_mite import (
     HarConversionError,
     Secrets,
     _extract_and_sort_requests,
+    _page_index,
     collect_secrets,
     har_convert_to_mite,
     host_allowed,
@@ -172,6 +174,16 @@ def test_sample_har_matches_expected_journey(tmp_path):
     assert out.read_text() == (SAMPLE_DIR / "sample_journey.py").read_text()
 
 
+def test_generated_journey_uses_mite_http_not_mite_browser(tmp_path):
+    source = _convert_sample(tmp_path).read_text()
+    assert "mite_browser" not in source
+    assert "browser_decorator" not in source
+    assert "ctx.browser" not in source
+    assert "from mite_http import mite_http" in source
+    assert "@mite_http\n" in source
+    assert "ctx.http.get(" in source
+
+
 def test_sample_har_has_no_recorded_secrets(tmp_path):
     out = _convert_sample(tmp_path)
     source = out.read_text()
@@ -230,40 +242,6 @@ def test_host_errors_report_hosts_and_write_nothing(tmp_path, hosts, message):
     assert "cdn.example-cdn.test" not in text
     assert "--host=api.shop.example" in text
     assert not out.exists()
-
-
-def test_cli_reports_hosts_and_exits_1(tmp_path, capsys):
-    from mite_browser.har_to_mite import main
-
-    har = _sample_har(tmp_path)
-    out = tmp_path / "journey.py"
-    assert main(["har", str(har), str(out)]) == 1
-    assert "nothing written" in capsys.readouterr().err
-    assert not out.exists()
-
-
-def test_cli_passes_hosts_and_flags(tmp_path, capsys):
-    from mite_browser.har_to_mite import main
-
-    har = _sample_har(tmp_path)
-    out = tmp_path / "journey.py"
-    assert main(
-        ["har", str(har), str(out), "--host=*.shop.example", "--host=x.test",
-         "--include-static", "--sleep-time=0"],
-    ) is None
-    # 9 requests plus site.css, app.js, tea.png and the preflight; CDN assets
-    # are on another host
-    assert "Wrote 13 requests" in capsys.readouterr().out
-    assert "/static/site.css" in out.read_text()
-
-
-def test_cli_rejects_a_sleep_time_that_is_not_a_number(tmp_path):
-    from docopt import DocoptExit
-
-    from mite_browser.har_to_mite import main
-
-    with pytest.raises(DocoptExit, match="--sleep-time must be a number of seconds"):
-        main(["har", str(_sample_har(tmp_path)), str(tmp_path / "j.py"), "--sleep-time=abc"])
 
 
 def test_har_convert_to_mite_real_recording(tmp_path):
@@ -541,3 +519,235 @@ async def test_generated_journey_checks_expected_status(
         )
         # the journey stops at the failing request; /after is never sent
         assert [r.path for r, _ in httpserver.log] == ["/checked"]
+
+
+PLAYWRIGHT_HAR = SAMPLE_DIR / "playwright_sample.har"
+
+
+def test_page_index_keeps_one_page_per_chrome_navigation():
+    har = _load(SAMPLE_DIR / "sample.har")
+    index = _page_index(har)
+    by_page = {}
+    for entry in har["log"]["entries"]:
+        by_page.setdefault(entry.get("pageref"), set()).add(index.get(id(entry)))
+    assert by_page["page_1"] == {(1, "https://www.shop.example/")}
+    assert by_page["page_2"] == {
+        (2, "https://www.shop.example/basket?email=jane.doe%40example.com")
+    }
+    assert by_page[None] == {None}
+
+
+def test_playwright_har_splits_navigations_into_pages(tmp_path):
+    har = _load(PLAYWRIGHT_HAR)
+    # one tab, so Playwright recorded a single page for three navigations
+    assert len(har["log"]["pages"]) == 1
+    out = tmp_path / "journey.py"
+    requests = har_convert_to_mite(
+        str(PLAYWRIGHT_HAR), str(out), hosts=["localhost"]
+    )
+    assert [(r.page_no, r.method, urlsplit(r.url).path) for r in requests] == [
+        (1, "get", "/"),
+        (1, "get", "/api/items"),
+        (2, "get", "/products"),
+        (2, "get", "/api/products"),
+        # /old redirects to /basket: one navigation, not two
+        (3, "get", "/old"),
+        (3, "post", "/api/basket"),
+    ]
+    source = out.read_text()
+    for n in (1, 2, 3):
+        assert f"# Page {n}: " in source
+    assert "Page 4" not in source
+    assert "'Page 2 | GET localhost:8765/products'" in source
+
+
+def _har_entry(second, url, rtype="document", status=200, redirect="", **extra):
+    entry = {
+        "startedDateTime": f"2026-01-01T00:00:{second:02d}.000Z",
+        "pageref": "p",
+        "_resourceType": rtype,
+        "request": {"url": url, "headers": []},
+        "response": {"status": status, "redirectURL": redirect},
+    }
+    entry.update(extra)
+    return entry
+
+
+def _har_of(*entries):
+    return {"log": {"pages": [{"id": "p", "title": "T"}], "entries": list(entries)}}
+
+
+def _page_numbers(har):
+    index = _page_index(har)
+    return [index[id(e)][0] for e in har["log"]["entries"]]
+
+
+def test_chrome_style_har_with_headerless_iframe_is_not_split():
+    # no _frameref and no Sec-Fetch-* (plain HTTP): one page per pageref
+    har = _har_of(
+        _har_entry(0, "http://a.test/"),
+        _har_entry(1, "http://a.test/frame"),
+        _har_entry(2, "http://a.test/api", "xhr"),
+    )
+    assert set(_page_index(har).values()) == {(1, "T")}
+
+
+def test_documents_in_other_frames_do_not_start_a_page():
+    main, sub = {"_frameref": "frame@main"}, {"_frameref": "frame@sub"}
+    entries = [
+        _har_entry(0, "http://a.test/", **main),
+        _har_entry(1, "http://a.test/frame", **sub),
+        _har_entry(2, "http://a.test/two", **main),
+    ]
+    for entry in entries:
+        # Playwright on a secure or localhost origin records this header
+        dest = "iframe" if entry["_frameref"] == "frame@sub" else "document"
+        entry["request"]["headers"] = [{"name": "Sec-Fetch-Dest", "value": dest}]
+    assert _page_numbers(_har_of(*entries)) == [1, 1, 2]
+
+
+def test_headerless_subframe_arriving_first_is_not_taken_as_main_frame():
+    # two frames, nothing says which is the main one: don't guess, don't split
+    har = _har_of(
+        _har_entry(0, "http://a.test/frame", _frameref="frame@sub"),
+        _har_entry(1, "http://a.test/", _frameref="frame@main"),
+        _har_entry(2, "http://a.test/two", _frameref="frame@main"),
+    )
+    assert set(_page_index(har).values()) == {(1, "T")}
+
+
+def test_sec_fetch_dest_document_identifies_main_frame_when_not_first():
+    def doc(second, url, frame, dest):
+        entry = _har_entry(second, url, _frameref=frame)
+        entry["request"]["headers"] = [{"name": "sec-fetch-dest", "value": dest}]
+        return entry
+
+    har = _har_of(
+        doc(0, "http://a.test/frame", "frame@sub", "empty"),
+        doc(1, "http://a.test/", "frame@main", "document"),
+        doc(2, "http://a.test/two", "frame@main", "document"),
+    )
+    assert _page_numbers(har) == [1, 1, 2]
+
+
+def test_main_frame_is_found_once_per_pageref(monkeypatch):
+    import mite_browser.har_to_mite as module
+
+    calls = []
+    real = module._main_frame
+    monkeypatch.setattr(
+        module, "_main_frame", lambda entries: calls.append(1) or real(entries)
+    )
+    main = {"_frameref": "frame@main"}
+    har = _har_of(
+        *[_har_entry(i % 60, f"http://a.test/{i}", "xhr", **main) for i in range(200)]
+    )
+    _page_index(har)
+    assert len(calls) == 1  # one pageref, however many entries
+
+
+def test_sec_fetch_dest_subframe_does_not_start_a_page():
+    main = {"_frameref": "frame@main"}
+    frame = _har_entry(1, "http://a.test/frame", **main)
+    frame["request"]["headers"] = [{"name": "Sec-Fetch-Dest", "value": "iframe"}]
+    har = _har_of(_har_entry(0, "http://a.test/", **main), frame)
+    assert _page_numbers(har) == [1, 1]
+
+
+def test_redirect_continues_navigation_across_other_requests():
+    main = {"_frameref": "frame@main"}
+    har = _har_of(
+        _har_entry(0, "http://a.test/", **main),
+        _har_entry(1, "http://a.test/old", status=302,
+                   redirect="http://a.test/new", **main),
+        _har_entry(2, "http://a.test/poll", "xhr", **main),
+        _har_entry(3, "http://a.test/new", **main),
+    )
+    assert _page_numbers(har) == [1, 2, 2, 2]
+
+
+def _convert(*args):
+    from mite_browser.har_to_mite import main
+
+    return main(["convert", *args])
+
+
+def test_convert_cli_parses_options():
+    import docopt
+
+    from mite_browser.har_to_mite import USAGE
+
+    opts = docopt.docopt(
+        USAGE,
+        argv=[
+            "convert", "--from=har", "--to=http", "a.har", "o.py",
+            "--host=a.test", "--host=b.test", "--include-static",
+            "--sleep-time=0",
+        ],
+    )
+    assert (opts["--from"], opts["--to"]) == ("har", "http")
+    assert opts["SOURCE_PATH"] == "a.har"
+    assert opts["CONVERTED_FILE_PATH"] == "o.py"
+    assert opts["--host"] == ["a.test", "b.test"]
+    assert opts["--include-static"] is True
+    assert opts["--sleep-time"] == "0"
+
+
+def test_convert_cli_requires_from_and_to(tmp_path):
+    from docopt import DocoptExit
+
+    with pytest.raises(DocoptExit):
+        _convert("a.har", str(tmp_path / "o.py"))
+
+
+def test_convert_cli_reports_hosts_and_exits_1(tmp_path, capsys):
+    out = tmp_path / "journey.py"
+    assert _convert(
+        "--from=har", "--to=http", str(_sample_har(tmp_path)), str(out)
+    ) == 1
+    err = capsys.readouterr().err
+    assert "nothing written" in err
+    assert "mite convert --from=har --to=http" in err
+    assert not out.exists()
+
+
+def test_convert_cli_rejects_unsupported_pair(tmp_path, capsys):
+    out = tmp_path / "o.py"
+    assert _convert("--from=playwright", "--to=http", "s.py", str(out)) == 1
+    err = capsys.readouterr().err
+    assert "--from=playwright --to=http" in err
+    assert "Supported: --from=har --to=http" in err
+    assert not out.exists()
+
+
+def test_convert_cli_passes_hosts_and_flags(tmp_path, capsys):
+    out = tmp_path / "journey.py"
+    assert _convert(
+        "--from=har", "--to=http", str(_sample_har(tmp_path)), str(out),
+        "--host=*.shop.example", "--host=x.test", "--include-static",
+        "--sleep-time=0",
+    ) is None
+    # 9 requests plus site.css, app.js, tea.png and the preflight; CDN assets
+    # are on another host
+    assert "Wrote 13 requests" in capsys.readouterr().out
+    assert "/static/site.css" in out.read_text()
+
+
+def test_convert_cli_defaults_drop_static_assets(tmp_path, capsys):
+    out = tmp_path / "journey.py"
+    assert _convert(
+        "--from=har", "--to=http", str(_sample_har(tmp_path)), str(out),
+        "--host=*.shop.example", "--sleep-time=0",
+    ) is None
+    assert "Wrote 9 requests" in capsys.readouterr().out
+    assert "/static/site.css" not in out.read_text()
+
+
+def test_convert_cli_rejects_a_sleep_time_that_is_not_a_number(tmp_path):
+    from docopt import DocoptExit
+
+    with pytest.raises(DocoptExit, match="--sleep-time must be a number of seconds"):
+        _convert(
+            "--from=har", "--to=http", str(_sample_har(tmp_path)),
+            str(tmp_path / "j.py"), "--sleep-time=abc",
+        )

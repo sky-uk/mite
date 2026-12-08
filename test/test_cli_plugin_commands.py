@@ -81,8 +81,9 @@ def test_plugin_that_cannot_be_imported():
     assert code == "mite: the greet command is not available on this host: No module named 'bs4'"
 
 
-def test_mite_browser_registers_har():
+def test_mite_browser_registers_convert_and_no_har():
     import importlib.metadata
 
     commands = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_commands")}
-    assert commands["har"] == "mite_browser.har_to_mite:main"
+    assert commands["convert"] == "mite_browser.har_to_mite:main"
+    assert "har" not in commands

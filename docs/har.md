@@ -2,9 +2,9 @@
 
 You can turn a journey you click through in Chrome into a mite test
 without writing Python. You record the journey, convert it with
-`mite har`, set any credentials, and run it.
+`mite convert`, set any credentials, and run it.
 
-`mite har` comes with the `mite_browser` plugin, so it needs the `browser`
+`mite convert` comes with the `mite_browser` plugin, so it needs the `browser`
 extra: `pip install mite[browser]`.
 
 ## 1. Record
@@ -18,13 +18,30 @@ extra: `pip install mite[browser]`.
 A HAR file holds everything the browser sent, including tokens and email
 addresses. Don't commit or share it.
 
+### Recording with Playwright
+
+A HAR recorded by Playwright works too. Record it to a `.har` file, not a
+`.har.zip`, and don't set `record_har_content="attach"`: both store the
+response bodies outside the HAR, where the converter can't read them.
+
+```python
+context = await browser.new_context(record_har_path="journey.har")
+```
+
+Playwright records one page per tab, so a tab that visits several URLs
+shares a single entry in the HAR. The converter starts a new `Page N` at
+each main-frame document request (it uses the `_frameref` Playwright
+records), so the output has the same shape as one recorded in Chrome.
+Redirects and documents in other frames don't start a page. HARs without
+`_frameref`, such as Chrome's, are never split.
+
 ## 2. Convert
 
 Run the converter without `--host` first. It writes nothing and lists the
 hosts in the recording, with request counts:
 
 ```console
-$ mite har journey.har my_journey.py
+$ mite convert --from=har --to=http journey.har my_journey.py
 No --host given; nothing written.
 
 Hosts in journey.har (request counts, 61 static assets not counted):
@@ -38,7 +55,7 @@ Then convert again, keeping only the hosts you own and want to test. You
 can repeat `--host`, and `*` matches any part of a name:
 
 ```console
-$ mite har journey.har my_journey.py --host=api.shop.example --host=www.shop.example
+$ mite convert --from=har --to=http journey.har my_journey.py --host=api.shop.example --host=www.shop.example
 Wrote 30 requests to my_journey.py
 ```
 
@@ -73,7 +90,7 @@ needs stops with `Missing config 'x_api_token': set MITE_CONF_x_api_token`.
 The application issues some tokens during the journey, for example at
 login. For now, set these as config too.
 
-The converter does not copy cookies from the recording. The browser session keeps the
+The converter does not copy cookies from the recording. The HTTP session keeps the
 cookies the server sets while the journey runs.
 
 ## 4. Run
@@ -123,7 +140,7 @@ example. A request looks like this:
 ```python
     async with ensure_fixed_separation(1.0):
         async with ctx.transaction('Page 1 | POST api.shop.example/api/login'):
-            resp = await ctx.browser.post(
+            resp = await ctx.http.post(
                 'https://api.shop.example/api/login',
                 headers={
                     'content-type': 'application/json',

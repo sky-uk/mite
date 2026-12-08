@@ -12,11 +12,13 @@ candidate.
 
 ## Overview
 
-`mite_playwright` provides seamless integration with Playwright, automatically capturing detailed performance metrics including DNS timing, TCP/TLS handshake times, paint events, and browser performance data without requiring any changes to your existing Playwright code.
+`mite_playwright` provides seamless integration with Playwright, automatically capturing detailed performance metrics including DNS timing, TCP/TLS handshake times, paint events, and browser performance data with few changes to your existing Playwright code: wrap the function with `@mite_playwright` and import `expect` from `mite_playwright`.
 
 ## Features
 
-- **Zero Code Changes** - Works with existing Playwright scripts
+- **Few Code Changes** - Playwright code, including `playwright codegen`
+  output, runs as written; only `expect` is imported from `mite_playwright`
+  (see below)
 - **Comprehensive Metrics** - Network timing, paint events, page load metrics
 - **Transparent Proxy** - Intercepts all Playwright operations automatically
 - **Navigation Focused** - Captures metrics for page navigation operations
@@ -31,6 +33,10 @@ candidate.
 pip install playwright
 playwright install
 ```
+
+The default mite `test` environment skips `test/test_mite_playwright.py`.
+Run it with `hatch run test-playwright:test`. The real-browser test also
+needs `playwright install chromium` and `MITE_TEST_PLAYWRIGHT=1`.
 
 ### Basic Usage
 
@@ -49,9 +55,51 @@ async def simple_test(ctx, playwright):
     await browser.close()
 ```
 
+Locator chains, popups and other Playwright calls work as they do without
+the wrapper:
+
+```python
+from mite_playwright import expect, mite_playwright
+
+@mite_playwright
+async def checkout(ctx, playwright):
+    browser = await playwright.chromium.launch()
+    page = await browser.new_page()
+    await page.goto("https://example.com")
+    async with page.expect_popup() as popup_info:
+        await page.get_by_role("link", name="More information").click()
+    popup = await popup_info.value
+    await expect(popup.locator("h1")).to_be_visible()
+    await browser.close()
+```
+
+Import `expect` from `mite_playwright`, not `playwright.async_api`.
+Playwright's own `expect` checks the real type of its argument and rejects
+the wrapped objects. `mite_playwright.unwrap(obj)` returns the underlying
+Playwright object if you need it. Callbacks passed to `page.on(...)` receive
+the plain Playwright objects.
+
+`mite_playwright.expect(actual, message=None)` only wraps the call itself:
+it has no `set_options` or `configure`, so use `playwright.async_api.expect`
+for those. `unwrap` and the argument unwrapping done on wrapped method calls
+handle top-level arguments only, not objects nested in lists or dicts.
+
 ### Mock Context for Testing
 
 ```python
+import asyncio
+
+from mite_playwright import mite_playwright
+
+
+@mite_playwright
+async def simple_test(ctx, playwright):
+    browser = await playwright.chromium.launch()
+    page = await browser.new_page()
+    await page.goto("https://example.com")
+    await browser.close()
+
+
 class MockContext:
     def __init__(self):
         self.config = {}
@@ -68,6 +116,16 @@ class MockContext:
 ctx = MockContext()
 asyncio.run(simple_test(ctx))
 ```
+
+### Configuration
+
+| Config key | Default | What it does |
+|---|---|---|
+| `playwright_paint_timeout` | `0.5` | Seconds to wait, at most, for the browser to report paint entries after a navigation. The wrapper checks right away and stops waiting once the entries exist, so a page that has already painted adds no delay. `0` checks once and never waits. |
+
+Set it like any mite config, for example
+`MITE_CONF_playwright_paint_timeout=2`. If the timeout passes with no paint
+entries, the other page metrics are still reported.
 
 ## Collected Metrics
 

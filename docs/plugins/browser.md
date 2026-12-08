@@ -99,8 +99,9 @@ browser-specific.
 
 ## Converting a HAR file to a journey
 
-`mite_browser` adds the `mite har` command, which converts a recording saved
-from a browser's developer tools into a `mite_browser` journey and scenario.
+`mite_browser` adds the `mite convert` command, which converts a recording
+saved from a browser's developer tools into a `mite_http` journey and
+scenario (`mite convert --from=har --to=http`).
 See {doc}`../har`.
 
 ## See also

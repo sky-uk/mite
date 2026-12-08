@@ -157,12 +157,12 @@ entry point group, without changing mite. Each entry point names a function
 called with the command line from the command name onwards; the global
 ``[options]`` before the command name apply as usual. ``mite --help`` lists
 the commands installed plugins add. For example, ``mite_browser`` adds
-``mite har``:
+``mite convert``:
 
 .. code-block:: toml
 
    [project.entry-points.mite_commands]
-   har = "mite_browser.har_to_mite:main"
+   convert = "mite_browser.har_to_mite:main"
 
 See :doc:`plugins/writing` for how to write one.
 

@@ -220,6 +220,59 @@ and a core that no longer imports or names any plugin.
 | Prometheus scraping the compose service `prometheus_exporter:9301` | `exporter:9301` |
 | `build_metrics(metrics, "selenium_page_load", labels)` | `build_metrics(metrics, "selenium_page_load", SELENIUM_PAGE_LOAD_METRICS, labels)` (likewise for `mite_playwright`) |
 
+#### mite-converter-updates
+
+<!-- merged: mite-converter-updates -->
+
+##### Replaces earlier entries
+
+- feature/stats-pipeline-4.0: "`mite har` is provided by `mite_browser`".
+  The command is now `mite convert --from=har --to=http`, still provided by
+  `mite_browser`.
+
+##### Breaking changes
+
+- **`mite har` is replaced by `mite convert --from=har --to=http`.** The
+  arguments and options are the same:
+  `mite convert --from=har --to=http journey.har my_journey.py --host=...`.
+  The `mite_commands` entry point is now `convert`, not `har`. More
+  `--from`/`--to` pairs can register under the same command.
+- **The generated journey uses `mite_http`** (`@mite_http`, `ctx.http`)
+  instead of `mite_browser`. Behaviour and metrics are unchanged; journeys
+  generated earlier keep working. If you edited a generated journey to use
+  `Page` features, keep the `mite_browser` decorator in that file.
+
+##### Added
+
+- Playwright-recorded HARs (`test/har/playwright_sample.har`): a main-frame
+  document request after the first one in the same `pageref` (HARs that
+  record `_frameref`) starts a new `Page N`, so a tab that visits several
+  URLs no longer collapses into `Page 1`. Redirect targets and sub-frame
+  documents don't start a page. HARs without `_frameref`, such as Chrome's,
+  are never split.
+- `mite_playwright.expect`, which accepts wrapped locators and pages, and
+  `mite_playwright.unwrap`.
+- `playwright_paint_timeout` config key (seconds, default 0.5, 0 never waits)
+  bounds how long `mite_playwright` waits for paint entries after a
+  navigation.
+- `hatch run test-playwright:test` runs `test/test_mite_playwright.py` in an
+  environment with `playwright` installed. The default `test` environment
+  does not install it, so that module is skipped there (installing it
+  changes what `test_benchmark_stats.py` sees). Tests marked `playwright`
+  run a real browser: they additionally need `playwright install chromium`
+  and `MITE_TEST_PLAYWRIGHT=1`.
+
+##### Fixed
+
+- `mite_playwright` no longer wraps Playwright's synchronous methods
+  (`locator`, `get_by_role`, `frame_locator`, `on`, ...) as coroutines, so
+  locator chains from `playwright codegen` run unchanged. Context managers
+  such as `async with page.expect_popup()` work through the wrapper, and
+  wrapped objects passed as arguments are unwrapped.
+- `mite_playwright` no longer sleeps a fixed 500 ms after every navigation.
+  It polls until first contentful paint exists, up to
+  `playwright_paint_timeout`, and keeps any first paint seen meanwhile.
+
 ## 3.0.0
 
 ### Breaking changes

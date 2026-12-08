@@ -121,7 +121,7 @@ mite_selenium = "mite_selenium.message_types:BENCHMARK_REQUESTS"
 mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
 
 [project.entry-points.mite_commands]
-har = "mite_browser.har_to_mite:main"
+convert = "mite_browser.har_to_mite:main"
 
 [project.entry-points.mite_stats_outputs]
 influxdb1 = "mite.stats_outputs.influxdb:influxdb_output"
@@ -182,6 +182,20 @@ test-cov = "pytest --cov=mite --cov-report=html --cov-report=term {args:test/}"
 cov-report = "python -m webbrowser coverage_html_report/index.html"
 
 [[tool.hatch.envs.test.matrix]]
+python = ["3.11", "3.12", "3.13", "3.14"]
+
+# Runs only the mite_playwright tests. playwright is kept out of the `test`
+# env because installing it changes what test_benchmark_stats.py sees.
+# Browser binaries are not installed: the real-browser test additionally
+# needs `playwright install chromium` and MITE_TEST_PLAYWRIGHT=1.
+[tool.hatch.envs.test-playwright]
+features = ["dev", "otel", "influxdb", "all"]
+dependencies = ["playwright"]
+
+[tool.hatch.envs.test-playwright.scripts]
+test = "python -m pytest --no-cov test/test_mite_playwright.py {args}"
+
+[[tool.hatch.envs.test-playwright.matrix]]
 python = ["3.11", "3.12", "3.13", "3.14"]
 
 
@@ -366,6 +380,7 @@ python_functions = ["test_*"]
 addopts = "--cov"
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "playwright: real-browser test: run via `hatch run test-playwright:test`; needs `playwright install chromium` and MITE_TEST_PLAYWRIGHT=1, skipped otherwise",
 ]
 
 [tool.coverage.run]

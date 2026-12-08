@@ -1,6 +1,6 @@
 """Convert a browser HAR recording into a runnable mite journey and scenario.
 
-Run as ``mite har``, registered through the ``mite_commands`` entry point
+Run as ``mite convert --from=har --to=http``, registered through the ``mite_commands`` entry point
 group; see docs/har.md.
 """
 
@@ -19,7 +19,7 @@ from jinja2 import Template
 
 logger = logging.getLogger(__name__)
 
-# Methods available on mite_browser.Browser
+# Methods available on the mite_http session
 SUPPORTED_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 
 # Chrome's _resourceType values that are page assets or browser-generated
@@ -46,7 +46,7 @@ STATIC_MIME_PREFIXES = (
     "application/x-javascript",
 )
 
-# Content-Length is recomputed for the replayed body; the browser session
+# Content-Length is recomputed for the replayed body; the HTTP session
 # manages cookies itself
 DROPPED_HEADERS = {"cookie", "content-length"}
 SENSITIVE_HEADERS = {"authorization", "proxy-authorization"}
@@ -72,7 +72,7 @@ MIN_SECRET_LENGTH = 8
 TEMPLATE = Template(
     "    async with ensure_fixed_separation({{separation}}):\n"
     "        async with ctx.transaction({{name}}):\n"
-    "            resp = await ctx.browser.{{method}}(\n"
+    "            resp = await ctx.http.{{method}}(\n"
     "                {{url}},\n"
     "                headers={{headers}},\n"
     "{{body}}"
@@ -268,11 +268,124 @@ class Request:
     separation: float = 0
 
 
+# Sec-Fetch-Dest values of document requests that are not top-level
+# navigations
+SUBFRAME_DESTS = {"iframe", "frame", "embed", "object"}
+
+
+def _fetch_dest(entry):
+    for header in entry["request"].get("headers", []):
+        if header["name"].lower() == "sec-fetch-dest":
+            return header["value"].lower()
+    return None
+
+
+def _document_entries(entries):
+    return [
+        e
+        for e in entries
+        if e.get("_resourceType") == "document"
+        and e["response"]["status"]
+        and e.get("_frameref") is not None
+        and _fetch_dest(e) not in SUBFRAME_DESTS
+    ]
+
+
+def _main_frame(entries):
+    """The ``_frameref`` of the main frame of one pageref, or None.
+
+    It is only known when a document says so (``Sec-Fetch-Dest: document``)
+    or when every document comes from one frame. Otherwise a sub-frame
+    document that arrives first could be mistaken for it, so None makes the
+    caller not split the pageref.
+    """
+    documents = _document_entries(entries)
+    for entry in documents:
+        if _fetch_dest(entry) == "document":
+            return entry["_frameref"]
+    frames = {e["_frameref"] for e in documents}
+    return frames.pop() if len(frames) == 1 else None
+
+
+def _is_navigation(entry, state):
+    """True if ``entry`` is a top-level document request.
+
+    ``state`` holds what is known about the entry's ``pageref``: ``frame`` is
+    its main frame (see _main_frame; None means never split) and ``pending``
+    is the redirect target the last main-frame document asked for. Redirect
+    targets continue the navigation that was redirected, and documents in
+    other frames belong to the page that embeds them. HARs without
+    ``_frameref`` (Chrome) never split a ``pageref``.
+    """
+    if entry.get("_resourceType") != "document" or not entry["response"]["status"]:
+        return False
+    if _fetch_dest(entry) in SUBFRAME_DESTS:
+        return False
+    if state["frame"] is None or entry.get("_frameref") != state["frame"]:
+        return False
+    continuation = state["pending"] == entry["request"]["url"]
+    response = entry["response"]
+    state["pending"] = (
+        response.get("redirectURL") if 300 <= response["status"] < 400 else None
+    )
+    return not continuation
+
+
 def _page_index(har):
-    return {
+    """Map ``id(entry)`` to ``(page number, page title)``.
+
+    Chrome records one ``log.pages`` entry per navigation. Playwright records
+    one per tab, so consecutive navigations in a tab share a ``pageref``.
+    In HARs that record ``_frameref`` (Playwright), a main-frame document
+    request after the first one in the same ``pageref`` starts a new page,
+    which makes both kinds of HAR group the same way.
+    """
+    pages = {
         page["id"]: (n, page.get("title", page["id"]))
         for n, page in enumerate(har["log"].get("pages", []), start=1)
     }
+    # pageref -> one segment per top-level navigation: the document URL, or
+    # None for entries before the first document
+    segments = {}
+    segment_of = {}
+    states = {}
+    entries = _extract_and_sort_requests(har)
+    by_page = {}
+    for entry in entries:
+        by_page.setdefault(entry.get("pageref"), []).append(entry)
+    for entry in entries:
+        pageref = entry.get("pageref")
+        if pageref not in pages:
+            continue
+        segs = segments.setdefault(pageref, [])
+        if pageref not in states:
+            states[pageref] = {
+                "frame": _main_frame(by_page[pageref]),
+                "pending": None,
+            }
+        state = states[pageref]
+        url = entry["request"]["url"]
+        if _is_navigation(entry, state):
+            if segs and segs[-1] is None:
+                segs[-1] = url
+            else:
+                segs.append(url)
+        elif not segs:
+            segs.append(None)
+        segment_of[id(entry)] = (pageref, len(segs) - 1)
+
+    numbers = {}
+    titles = {}
+    next_no = 0
+    for pageref, (_, title) in sorted(pages.items(), key=lambda kv: kv[1][0]):
+        segs = segments.get(pageref, [])
+        for i, url in enumerate(segs):
+            next_no += 1
+            numbers[(pageref, i)] = next_no
+            titles[(pageref, i)] = url if len(segs) > 1 and url else title
+        if not segs:
+            next_no += 1  # keep numbering aligned with log.pages
+    return {key: (numbers[seg], titles[seg]) for key, seg in segment_of.items()}
 
 
 def _host_report(entries):
@@ -309,7 +422,7 @@ def select_requests(har, hosts, include_static=False):
             )
             continue
         post_data = request.get("postData")
-        page_no, page_title = pages.get(entry.get("pageref"), (0, ""))
+        page_no, page_title = pages.get(id(entry), (0, ""))
         selected.append(
             Request(
                 entry=entry,
@@ -382,7 +495,7 @@ def _render_file(source_name, requests, secrets, dropped_hosts, dropped_static):
     kept_hosts = Counter(_netloc(r.url) for r in requests)
     seconds = round(sum(r.separation for r in requests), 3)
     header = [
-        f"Generated by `mite har` from {source_name}.",
+        f"Generated by `mite convert --from=har --to=http` from {source_name}.",
         "",
         f"Kept {_plural(len(requests), 'request')} to:",
         *[f"  {host} ({n})" for host, n in kept_hosts.most_common()],
@@ -429,7 +542,7 @@ def _render_file(source_name, requests, secrets, dropped_hosts, dropped_static):
     mite_imports = [
         "from mite import ensure_fixed_separation",
         "from mite.volume_model import Constant",
-        "from mite_browser import browser_decorator",
+        "from mite_http import mite_http",
         "from mite_http.checks import check_status_code",
     ]
     if secrets.keys:
@@ -457,7 +570,7 @@ def _render_file(source_name, requests, secrets, dropped_hosts, dropped_static):
             "    return value\n"
             "\n\n"
         )
-    out += "@browser_decorator()\nasync def journey(ctx):\n"
+    out += "@mite_http\nasync def journey(ctx):\n"
     page_no = None
     for request in requests:
         if request.page_no != page_no:
@@ -502,7 +615,7 @@ def har_convert_to_mite(
         f"Hosts in {Path(file_name).name} (request counts, {static} static assets"
         f" not counted):\n{report}\n\n"
         "Choose the hosts you want to test, for example:\n"
-        f"  mite har {file_name} {converted_file_name}"
+        f"  mite convert --from=har --to=http {file_name} {converted_file_name}"
         + "".join(f" --host={h}" for h, _ in seen_hosts.most_common(1))
     )
     if not hosts:
@@ -526,24 +639,44 @@ def har_convert_to_mite(
 
 
 USAGE = """\
-Convert a browser HAR recording into a mite journey and scenario.
+Convert a recording into a mite journey and scenario.
 
 Usage:
-    mite har HAR_FILE_PATH CONVERTED_FILE_PATH [--host=HOST]... [--include-static] [--sleep-time=SLEEP]
+    mite convert --from=FORMAT --to=FORMAT SOURCE_PATH CONVERTED_FILE_PATH [--host=HOST]... [--include-static] [--sleep-time=SLEEP]
 
 Arguments:
-    HAR_FILE_PATH        Path for the har file to convert into a mite journey
+    SOURCE_PATH          Path of the file to convert
     CONVERTED_FILE_PATH  Path to write the converted mite script to
 
 Options:
+    --from=FORMAT        Format to convert from; "har" is the only one so far
+    --to=FORMAT          Format to convert to; "http" (a mite_http journey) is the only one so far
     --host=HOST          Host to keep (repeatable, globs like *.example.com allowed)
     --include-static     Keep static assets and CORS preflights
     --sleep-time=SLEEP   Seconds between request starts; 0 uses the recorded gaps [default: 1]
 """
 
 
+def _har_to_http(opts):
+    requests = har_convert_to_mite(
+        opts["SOURCE_PATH"],
+        opts["CONVERTED_FILE_PATH"],
+        opts["--sleep-time"],
+        hosts=opts["--host"],
+        include_static=opts["--include-static"],
+    )
+    print(f"Wrote {len(requests)} requests to {opts['CONVERTED_FILE_PATH']}")
+
+
+# (from, to) -> converter taking the parsed options. New conversions register
+# here and need no docopt changes.
+CONVERTERS = {
+    ("har", "http"): _har_to_http,
+}
+
+
 def main(argv):
-    """``mite har``: ``argv`` is the command line from ``har`` onwards."""
+    """``mite convert``: ``argv`` is the command line from ``convert`` onwards."""
     import docopt
 
     opts = docopt.docopt(USAGE, argv=argv)
@@ -551,15 +684,18 @@ def main(argv):
         float(opts["--sleep-time"])
     except ValueError:
         raise docopt.DocoptExit(f"--sleep-time must be a number of seconds\n\n{USAGE}")
-    try:
-        requests = har_convert_to_mite(
-            opts["HAR_FILE_PATH"],
-            opts["CONVERTED_FILE_PATH"],
-            opts["--sleep-time"],
-            hosts=opts["--host"],
-            include_static=opts["--include-static"],
+    pair = (opts["--from"], opts["--to"])
+    converter = CONVERTERS.get(pair)
+    if converter is None:
+        supported = ", ".join(f"--from={f} --to={t}" for f, t in CONVERTERS)
+        print(
+            f"Can't convert --from={pair[0]} --to={pair[1]}. "
+            f"Supported: {supported}",
+            file=sys.stderr,
         )
+        return 1
+    try:
+        converter(opts)
     except HarConversionError as e:
         print(e, file=sys.stderr)
         return 1
-    print(f"Wrote {len(requests)} requests to {opts['CONVERTED_FILE_PATH']}")
