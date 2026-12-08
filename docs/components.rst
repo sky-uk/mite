@@ -66,6 +66,18 @@ port 14305.
 Receiver and processors
 -----------------------
 
+**Processors are how you extend what mite does with the messages of a
+test**: keep them, forward them somewhere, alert on them.  You write a
+processor once and it runs in a test on one machine (the test commands'
+``--processor``) and in a distributed test (``mite receiver``).  To ship one
+in a plugin, see :doc:`plugins/writing`.
+
+.. note::
+
+   These processors handle messages.  They aren't the *stats processors*
+   that ``mite stats`` and ``--stats-processors`` choose, which are sets
+   of stat definitions that plugins register (see :doc:`stats`).
+
 ``mite receiver`` reads the messages from one of the duplicatorʼs out
 sockets and passes them to a **processor**: by default the collector,
 which keeps them in files.  ``--processor`` names another, as a class or

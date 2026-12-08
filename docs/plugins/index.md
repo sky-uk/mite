@@ -2,8 +2,10 @@
 
 Mite ships a number of integration packages. Most follow the same shape: a
 decorator that dependency-injects an API object onto the journey context, so a
-journey can talk to a particular protocol or tool. To write your own, without
-changing mite, see {doc}`writing`.
+journey can talk to a particular protocol or tool. Plugins can also add stats,
+processors that handle the messages of a test, and commands: `recorder`, for
+example, provides a processor and a `mite recorder` command. To write your own,
+without changing mite, see {doc}`writing`.
 
 ```{toctree}
 :maxdepth: 1
