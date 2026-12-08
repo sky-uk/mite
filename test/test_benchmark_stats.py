@@ -179,3 +179,70 @@ def test_playwright_registers_its_request_types():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.BENCHMARK_REQUESTS == ("playwright_page_load_metrics", "playwright_network_resource_metrics")
+
+
+class _LessInjectedDelay(RequestStatsOutput):
+    """As a test suite might: leave out a delay its stubs add on purpose."""
+
+    def response_time(self, message):
+        total_time = super().response_time(message)
+        if total_time is None:
+            return None
+        return max(total_time - message.get("injected_delay", 0), 0)
+
+
+class TestAdjustingResponseTimes:
+    def test_subclass_counts_its_own_response_time(self):
+        output = _LessInjectedDelay(OPTS)
+        for total_time in (0.26, 0.30):
+            output.process_message({**_http(total_time), "injected_delay": 0.25})
+        output.process_message(_http(0.1))
+        output.finalise()
+        assert output._global.resp_times == pytest.approx([0.01, 0.05, 0.1])
+
+    def test_message_is_left_for_other_processors(self):
+        message = {**_http(0.26), "injected_delay": 0.25}
+        _LessInjectedDelay(OPTS).process_message(message)
+        assert message == {**_http(0.26), "injected_delay": 0.25}
+
+    def test_none_means_not_counted(self):
+        class SkipSlow(RequestStatsOutput):
+            def response_time(self, message):
+                total_time = super().response_time(message)
+                return None if total_time > 1 else total_time
+
+        output = SkipSlow(OPTS)
+        output.process_message(_http(5))
+        output.process_message(_http(0.2))
+        assert output._req_total == 1
+
+
+class TestChoosingTheBenchmarkStats:
+    def _receiver(self, *outputs):
+        from mite.cli.test import DirectReciever
+
+        receiver = DirectReciever()
+        for output in outputs:
+            receiver.add_listener(output.process_message)
+        return receiver
+
+    def test_a_subclass_is_used(self):
+        from mite.cli.test import _get_request_stats_output
+
+        adjusted = _LessInjectedDelay(OPTS)
+        assert _get_request_stats_output(self._receiver(adjusted)) is adjusted
+
+    def test_none_exits_naming_subclasses_too(self):
+        from mite.cli.test import _get_request_stats_output
+
+        with pytest.raises(SystemExit, match="RequestStatsOutput, or a subclass of it"):
+            _get_request_stats_output(self._receiver())
+
+    def test_more_than_one_exits_naming_them(self):
+        from mite.cli.test import _get_request_stats_output
+
+        receiver = self._receiver(RequestStatsOutput(OPTS), _LessInjectedDelay(OPTS))
+        with pytest.raises(SystemExit) as exit_:
+            _get_request_stats_output(receiver)
+        assert "only one of mite.logoutput:RequestStatsOutput and its subclasses" in exit_.value.code
+        assert "mite.logoutput:RequestStatsOutput, test_benchmark_stats:_LessInjectedDelay" in exit_.value.code

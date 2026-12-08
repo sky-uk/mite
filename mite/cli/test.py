@@ -100,8 +100,24 @@ def _setup_msg_processors(receiver, opts):
 
 
 def _get_request_stats_output(receiver):
-    listeners = receiver.filter_listeners(RequestStatsOutput)
-    return listeners[0].__self__ if len(listeners) == 1 else None
+    """The one RequestStatsOutput (or subclass) among the message
+    processors, which the benchmark uses. Exits if there isn't exactly one:
+    the error threshold always applies, so without it the test would run to
+    the end and then fail."""
+    outputs = [listener.__self__ for listener in receiver.filter_listeners(RequestStatsOutput)]
+    if not outputs:
+        sys.exit(
+            "mite: --message-processors must include mite.logoutput:RequestStatsOutput, "
+            "or a subclass of it, which the error and response time thresholds and "
+            "--report use"
+        )
+    if len(outputs) > 1:
+        names = ", ".join(f"{type(o).__module__}:{type(o).__name__}" for o in outputs)
+        sys.exit(
+            "mite: --message-processors must include only one of "
+            f"mite.logoutput:RequestStatsOutput and its subclasses, for the benchmark; got {names}"
+        )
+    return outputs[0]
 
 
 def print_diff(snapshot1, snapshot2):
@@ -155,13 +171,6 @@ def test_scenarios(test_name, opts, scenarios, config_manager):
     receiver.add_listener(debug_message_output.process_message)
     extra_processors = _setup_msg_processors(receiver, opts)
     request_stats_output = _get_request_stats_output(receiver)
-    if request_stats_output is None:
-        # The error threshold always applies, so without it the test would
-        # run to the end and then fail
-        sys.exit(
-            "mite: --message-processors must include mite.logoutput:RequestStatsOutput, "
-            "which the error and response time thresholds and --report use"
-        )
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     if opts["--debugging"]:

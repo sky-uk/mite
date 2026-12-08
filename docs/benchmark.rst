@@ -112,6 +112,52 @@ How requests are combined:
 - **Errors** are counted from any transaction, whichever plugin raised them;
   they don't depend on what's registered as a request.
 
+Adjusting response times
+------------------------
+
+Some tests add time to their responses on purpose: a stub that delays its
+replies to behave like a slow dependency, for example.  The benchmark then
+reports, and checks, that time too.  To leave it out, or to count response
+times differently in any other way, subclass
+``mite.logoutput:RequestStatsOutput`` and override ``response_time``:
+
+.. code-block:: python
+
+   # my_tests/benchmark.py
+   from mite.logoutput import RequestStatsOutput
+
+
+   class LessInjectedDelay(RequestStatsOutput):
+       """Leave out the delay our stubs add, which journeys put in each
+       request message's injected_delay field (in seconds)."""
+
+       def response_time(self, message):
+           total_time = super().response_time(message)
+           if total_time is None:
+               return None
+           return max(total_time - message.get("injected_delay", 0), 0)
+
+Then use it in place of ``RequestStatsOutput`` in ``--message-processors``:
+
+.. code-block:: sh
+
+   mite scenario test my_tests.scenarios:benchmark_scenario --report \
+       --message-processors=my_tests.benchmark:LessInjectedDelay,mite.logoutput:MsgOutput
+
+- ``response_time(message)`` is called for each request message (see
+  `What counts as a request`_) and returns the seconds to count, or ``None``
+  not to count the request at all.  The default returns its ``total_time``.
+- Don't change ``message``: every processor is given the same one.  Return
+  the adjusted time instead.
+- The report, the thresholds and the console output all use it, for the
+  ``*`` row and each transaction.
+- ``--message-processors`` must include exactly one ``RequestStatsOutput``
+  or subclass; the test exits before starting if there's none or more than
+  one.
+- The stats outputs (``--stats-output``, Prometheus and InfluxDB) aren't
+  affected; to adjust those, a plugin registers stats of its own (see
+  :doc:`stats`).
+
 Percentiles and error thresholds
 --------------------------------
 
