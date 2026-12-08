@@ -282,6 +282,35 @@ Journeys written for the old fork work unchanged:
 - `mite_dns_time` (never registered); replaced by
   `mite_http_dns_time_seconds` in `mite_http_extended`.
 
+#### feature/benchmark-extension-4.0
+
+<!-- merged: feature/benchmark-extension-4.0 -->
+
+Test suites can change how the benchmark counts response times, as a
+supported extension rather than by overriding `process_message`.
+
+##### Added
+
+- `RequestStatsOutput.response_time(message)`: the seconds the benchmark
+  counts for a request message, or `None` not to count it (by default its
+  `total_time`). Override it in a subclass, and use the subclass in
+  `--message-processors` in place of `RequestStatsOutput`, to count
+  something else, e.g. to leave out a delay a test's stubs add on purpose.
+  The report, thresholds and console output use it. See "Adjusting
+  response times" in `docs/benchmark.rst`.
+
+##### Changed
+
+- `mite ... test` exits before starting if `--message-processors` has more
+  than one `RequestStatsOutput` (or subclass), naming them; it said one
+  was missing. With none, the message says a subclass will do.
+
+##### Migration
+
+| 3.x | 4.0 |
+|---|---|
+| a subclass of `mite.logoutput:HttpStatsOutput` overriding `process_message` to change `total_time` | a subclass of `mite.logoutput:RequestStatsOutput` overriding `response_time` (overriding `process_message` still works, but must copy the message) |
+
 ## [2.12.0] - 2026-10-27
 
 Non-breaking prep for the dependency slim above.
