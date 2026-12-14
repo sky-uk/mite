@@ -4,6 +4,10 @@ Scenarios are a combination of 3 things, a set of journeys to run, a
 datapool to provide test data for the journey (if applicable), and a
 volume model.
 
+This page builds one small module, `my_first_test.py`, a piece at a time,
+and then runs it. Save the pieces together in one file. The complete file
+is at the end of the Scenario section.
+
 ## Journeys
 
 Journeys are async python functions, and are where you put the logic of
@@ -42,46 +46,42 @@ that config value is sent to the log collector with
 
 ## Datapools
 
-To feed data into your test journey, you'll need a datapool. Several of
-these are already provided in mite and usually read data in from an
-iterable. To specify a custom datapool implementation, you simply need a
-class that implements a `checkin` method which adds data to the pool and
-a `checkout` method which removes data from the pool to be used by
-journeys.
-
-For the above journey, which expects two arguments, we will show an
-example of the RecyclableIterableDataPool.
+To feed data into your test journey, you'll need a datapool, an object
+that hands out one item of test data per journey. The journey above
+expects two arguments, so each item is a tuple of two numbers. We use a
+`RecyclableIterableDataPool`. It hands items out and takes them back
+when the journey finishes.
 
 ```python
 from mite.datapools import RecyclableIterableDataPool
 
-datapool = RecyclableIterableDataPool([(i, i+2) for i in range(5000)])
+datapool = RecyclableIterableDataPool([(i, i + 2) for i in range(5000)])
 ```
 
-This pool will share data out to runners and check it back in when the
-runners are done with that block of data.  In this case it cycles
-through a list of tuples which each contain two integers.
-
-For the decorator forms of this and the other datapool types, see
-{doc}`journeys`.
+{doc}`datapools` covers the other datapool types, the decorator forms,
+and how to write your own.
 
 ## Volume model
 
-A volume model defines how many instances of the journey should be ran
-within a window of time.  The window is definied as a start and an end
+A volume model defines how many instances of the journey should be
+running during a window of time.  The window is defined as a start and an end
 time (measured in seconds since the beginning of the test), which will be
-fed to the model by the framework.  This allows complex calculations to
-specify the current volume based on the current time.  The volume model
-can also raise `StopVolumeModel` to inform mite that the load injection
-should stop for a given journey.  For this example we'll use a simple
-volume model which merely runs ten journeys simultaneously, forever.
+fed to the model by the framework. The volume model can also raise
+`StopVolumeModel` to tell mite to stop starting journeys for a scenario.
+
+Mite provides a small DSL for volume models that does this for you. For
+this example we keep one journey running at a time for five seconds, then
+stop. The `tps` value is the number of journeys the model asks to have
+running at once, not a start rate.
 
 ```python
-volumemodel = lambda start, end: 10
+from mite.volume_model import Constant
+
+volumemodel = Constant(tps=1, duration=5)
 ```
 
-Mite also provides a small DSL for building more realistic volume
-models; see {doc}`volume-model`.
+A plain function such as `lambda start, end: 10` never stops by itself.
+{doc}`volume-model` describes the full DSL and how scenarios end.
 
 ## Scenario
 
@@ -92,7 +92,7 @@ a list of triplets of (journey name, datapool, volumemodel).
 ```python
 def scenario():
     return [
-        ['mite.example:journey', datapool, volumemodel],
+        ['my_first_test:journey', datapool, volumemodel],
     ]
 ```
 
@@ -108,6 +108,32 @@ The volume model and data pool, on the other hand, are only used in the
 python process where the scenario function runs.  They are both python
 objects.
 
+Putting it together, `my_first_test.py` is:
+
+```python
+import asyncio
+
+from mite.datapools import RecyclableIterableDataPool
+from mite.volume_model import Constant
+
+
+async def journey(ctx, arg1, arg2):
+    async with ctx.transaction('test1'):
+        ctx.send('test_message', content=ctx.config.get('test_msg', 'Not set'), sum=arg1 + arg2)
+        await asyncio.sleep(0.5)
+
+
+datapool = RecyclableIterableDataPool([(i, i + 2) for i in range(5000)])
+
+volumemodel = Constant(tps=1, duration=5)
+
+
+def scenario():
+    return [
+        ['my_first_test:journey', datapool, volumemodel],
+    ]
+```
+
 ## Testing the journey
 
 Before running the scenario, we should test the journey in isolation as
@@ -116,8 +142,17 @@ the `mite journey test` command.  We just need to pass the name of the
 journey and the datapool it requires:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite journey test my_first_test:journey my_first_test:datapool
 ```
+
+Run these from the directory containing `my_first_test.py`. Mite
+imports the module from the current directory, so `PYTHONPATH=.` is not
+needed.
+
+`journey test` runs until you stop it. Its volume comes from its
+`--volume` option, not from your volume model, and nothing bounds it.
+Press Ctrl-C to stop it. You will see a `KeyboardInterrupt` traceback,
+which is expected. The same happens with any unbounded scenario.
 
 If something goes wrong, adding the `--debugging` flag to this command
 will drop excution into a debug session. The choice of debugger used can be
@@ -144,10 +179,21 @@ In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite scenario test mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
 ```
 
 To scale this up across machines, see {doc}`design-deployment`.
 
 To use a run as a pass/fail check with a summary report, for example in
 CI, see {doc}`benchmark`.
+
+The scenario above is bounded, so this run ends by itself a few seconds
+after the volume model finishes. Log lines saying `Removed scenario`
+are normal, see {ref}`stopping-a-scenario`.
+
+## Next steps
+
+- {doc}`datapools` covers the datapool types and what they do when empty.
+- {doc}`volume-model` covers shaping load and stopping a scenario.
+- {doc}`pacing` covers controlling how often each journey repeats.
+- {doc}`config` covers supplying configuration to journeys.

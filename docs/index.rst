@@ -39,20 +39,46 @@ Bug reports, questions and pull requests are welcome. See
 for the workflow, coding standards, and how to reach the maintainers.
 
 
+.. admonition:: Which page do I need?
+   :class: tip
+
+   * If you are new to mite, start with :doc:`tutorial`.
+   * For test data for journeys, read :doc:`datapools`.
+   * For the load shape, or to see why a test stopped, read :doc:`volume-model`.
+   * To space out each journey's work, read :doc:`pacing`.
+   * The pages under Operating and reference are optional on a first read and only needed when deploying or operating a distributed run.
+
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :caption: Getting started
 
    tutorial
-   components
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Next steps
+
+   datapools
+   volume-model
+   pacing
+   config
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Guides
+
    journeys
    har
-   volume-model
-   config
    benchmark
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Operating and reference
+
+   components
    design-deployment
-   prometheus
    stats
+   prometheus
    influxdb
    otel
    plugins/index
