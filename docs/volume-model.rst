@@ -18,6 +18,10 @@ The simplest is by using an anonymous (lambda) function:
 
    lambda start, end: 10
 
+This one-line Python function takes the start and end times and always
+returns 10, so Mite keeps ten journeys running for the whole test and
+never stops.
+
 More complex named functions can also be used.
 
 Mite also provides a simple DSL for specifying volume models, in the
