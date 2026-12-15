@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Writing mite journeys and scenarios" href="journeys.html"><link rel="prev" title="Your first scenario" href="tutorial.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Design and deployment" href="design-deployment.html"><link rel="prev" title="Benchmark testing" href="benchmark.html">
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Mite components - mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Mite components - Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">mite documentation</div></a>
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -316,11 +327,11 @@ told our duplicator to output on.  The default output socket is on
 port 14305.</p>
 </section>
 <section id="collector">
-<h3>Collector<a class="headerlink" href="#collector" title="Link to this heading">¶</a></h3>
+<span id="collector-component"></span><h3>Collector<a class="headerlink" href="#collector" title="Link to this heading">¶</a></h3>
 <p>The mite collector is an optional component designed to write the raw
-logs to files.  It defaults to writing 10000 log lines to a file before
-rolling and timestamping the file.  The most recent file is named
-<code class="docutils literal notranslate"><span class="pre">current</span></code>.  Again, as many of these can be run as is necessary to
+logs to files.  It defaults to writing 100000 log lines to a file before
+rolling and timestamping the file.  Set <code class="docutils literal notranslate"><span class="pre">--collector-roll</span></code> to change
+that number.  Again, as many of these can be run as is necessary to
 achieve throughput.  However, each collector must be passed a different
 <code class="docutils literal notranslate"><span class="pre">--collector-dir</span></code>, to avoid them overwriting each otherʼs logs.  The
 log lines will be round-robined across all the collectorsʼ output
@@ -328,6 +339,41 @@ directories.</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>collector<span class="w"> </span>--collector-dir<span class="w"> </span>mite-logs
 </pre></div>
 </div>
+<p>The collector directory holds these files:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">current</span></code> is the file being written.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">current_start_time</span></code> holds the start time of <code class="docutils literal notranslate"><span class="pre">current</span></code> in Unix
+seconds.</p></li>
+<li><p>Rolled files are named <code class="docutils literal notranslate"><span class="pre">&lt;start&gt;_&lt;end&gt;_&lt;counter&gt;</span></code>.  <code class="docutils literal notranslate"><span class="pre">start</span></code> and
+<code class="docutils literal notranslate"><span class="pre">end</span></code> are whole Unix seconds, and <code class="docutils literal notranslate"><span class="pre">counter</span></code> starts at 0.  The
+collector id goes before the counter when one is set.</p></li>
+<li><p>Nothing deletes old files.</p></li>
+</ul>
+<section id="reading-the-files">
+<h4>Reading the files<a class="headerlink" href="#reading-the-files" title="Link to this heading">¶</a></h4>
+<p>The collector writes <a class="reference external" href="https://msgpack.org/index.html">msgpack</a> by default, which you cannot read
+directly.  <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">cat</span></code> prints a file as one JSON object per line.  It
+also reads the msgpack files that the recorder writes.  The option
+<code class="docutils literal notranslate"><span class="pre">--prettify-timestamps</span></code> converts the <code class="docutils literal notranslate"><span class="pre">time</span></code>, <code class="docutils literal notranslate"><span class="pre">start_time</span></code> and
+<code class="docutils literal notranslate"><span class="pre">end_time</span></code> fields to ISO dates.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>cat<span class="w"> </span>collector_data/current
+mite<span class="w"> </span>cat<span class="w"> </span>--prettify-timestamps<span class="w"> </span>collector_data/current
+</pre></div>
+</div>
+<p>You can pipe the output to tools such as <code class="docutils literal notranslate"><span class="pre">grep</span></code> or <code class="docutils literal notranslate"><span class="pre">jq</span></code>.  If you
+start the collector with <code class="docutils literal notranslate"><span class="pre">--collector-use-json</span></code>, it writes JSON lines
+instead of msgpack, so you do not need <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">cat</span></code> for those files.
+JSON lines take more disk space than msgpack.  For the log lines of the
+tutorial scenario, the JSON version was about 40% larger.  The
+difference adds up on long or high-volume runs, so keep the default
+msgpack unless you need to read the files without <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">cat</span></code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Every local run creates <code class="docutils literal notranslate"><span class="pre">collector_data/</span></code> and <code class="docutils literal notranslate"><span class="pre">recorder_data/</span></code>
+in the current directory.  Inside a git repository you can commit
+them by mistake, so add both to your <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code>.</p>
+</div>
+</section>
 </section>
 <section id="recorder">
 <span id="recorder-component"></span><h3>Recorder<a class="headerlink" href="#recorder" title="Link to this heading">¶</a></h3>
@@ -340,12 +386,11 @@ argument to specify a folder where files are created.</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>recorder
 </pre></div>
 </div>
-<p>Logs are compressed with <a class="reference external" href="https://msgpack.org/index.html">msgpack</a>; the repo includes a <code class="docutils literal notranslate"><span class="pre">cat_msgpack.py</span></code>
-script for quickly dumping their contents (but the most common usage will
-be to read them in programmatically in test journey files).  We could also
-have specified an optional inbound socket but here we are relying on the
-default of <code class="docutils literal notranslate"><span class="pre">tcp://127.0.0.1:14303</span></code>, previously specified as an output
-socket for the duplicator.</p>
+<p>Logs are compressed with <a class="reference external" href="https://msgpack.org/index.html">msgpack</a>.  Journeys usually read these files
+back in Python, see <a class="reference internal" href="journeys.html#data-creation-scenarios"><span class="std std-ref">Data creation scenarios</span></a>.</p>
+<p>We could also have specified an optional inbound socket but here we are
+relying on the default of <code class="docutils literal notranslate"><span class="pre">tcp://127.0.0.1:14303</span></code>, previously
+specified as an output socket for the duplicator.</p>
 </section>
 <section id="receiver">
 <span id="receiver-component"></span><h3>Receiver<a class="headerlink" href="#receiver" title="Link to this heading">¶</a></h3>
@@ -452,23 +497,23 @@ and a name in that module (separated by a colon).</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="journeys.html">
+          <a class="next-page" href="design-deployment.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Writing mite journeys and scenarios</div>
+                <div class="title">Design and deployment</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="tutorial.html">
+          <a class="prev-page" href="benchmark.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Your first scenario</div>
+                <div class="title">Benchmark testing</div>
                 
               </div>
             </a>
@@ -510,7 +555,10 @@ and a name in that module (separated by a colon).</p>
 <li><a class="reference internal" href="#message-transport">Message transport</a></li>
 <li><a class="reference internal" href="#duplicator">Duplicator</a></li>
 <li><a class="reference internal" href="#stats">Stats</a></li>
-<li><a class="reference internal" href="#collector">Collector</a></li>
+<li><a class="reference internal" href="#collector">Collector</a><ul>
+<li><a class="reference internal" href="#reading-the-files">Reading the files</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#recorder">Recorder</a></li>
 <li><a class="reference internal" href="#receiver">Receiver</a></li>
 <li><a class="reference internal" href="#prometheus-exporter">Prometheus Exporter</a></li>

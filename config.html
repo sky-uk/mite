@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Benchmark testing" href="benchmark.html"><link rel="prev" title="Volume model specification" href="volume-model.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Writing mite journeys and scenarios" href="journeys.html"><link rel="prev" title="Pacing journeys" href="pacing.html">
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Specifying configuration for mite journeys - mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Specifying configuration for mite journeys - Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">mite documentation</div></a>
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -279,11 +290,8 @@ system for managing journey configuration.  Journey functions can call
 files, has several advantages:</p>
 <ul class="simple">
 <li><p>It is easy to parameterize tests for different environments</p></li>
-<li><p>Sensitive data (IP addresses, passwords) can be stored separately from
-test journey code and encrypted (we use <a class="reference external" href="https://github.com/AGWA/git-crypt">git-crypt</a> for this purpose
-in a dedicated journeys-and-scenarios repository at Sky, where our
-tests need to use auth credentials to talk to some of the endpoints we
-test).</p></li>
+<li><p>Sensitive data, such as IP addresses and passwords, stays out of the
+test journey code.</p></li>
 <li><p>The configuration can be dynamically modified by scenario functions</p></li>
 </ul>
 <p>There are several ways to provide configuration values to mite when it
@@ -323,14 +331,14 @@ configuration.</p>
 callable-returning-dictionary config method above.  However, there are
 advantages to the redundancy.  We have tended to use the
 callable-returning-dictionary method for storing configuration related
-to the system under test (including sensitive information that is
-encrypted).  We use the dynamic setting of config in the scenario
+to the system under test, including sensitive values that come from the
+secret manager.  We use the dynamic setting of config in the scenario
 function to set config values that are related to the load profile of
 the test.  The latter information is more logically placed in the
 scenario function (which also manages the load profile in other ways,
-such as through the volume model).  It also brings the benefit of not
-being encrypted, so that this code can benefit from the full versioning
-capabilities of our SCM.</p>
+such as through the volume model).  Those values are not secret, so they
+can live in the repository with the test code and benefit from the full
+versioning capabilities of our SCM.</p>
 </section>
 </section>
 
@@ -339,23 +347,23 @@ capabilities of our SCM.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="benchmark.html">
+          <a class="next-page" href="journeys.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Benchmark testing</div>
+                <div class="title">Writing mite journeys and scenarios</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="volume-model.html">
+          <a class="prev-page" href="pacing.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Volume model specification</div>
+                <div class="title">Pacing journeys</div>
                 
               </div>
             </a>

@@ -2,11 +2,15 @@
 Volume model specification
 ==========================
 
+Most tests only need the DSL below.  If a test ended unexpectedly, read
+:ref:`stopping-a-scenario`.
+
 A mite volume model should be a callable accepting two arguments, the
 start and end times (in seconds).  It should return an integer,
-indicating the number of transaction per second to run during this
-interval.  There are several ways to specify the volume model for a
-scenario.
+indicating the number of journeys to have running during this
+interval.  Mite compares it with the journeys already running and starts
+only enough to fill the gap.  There are several ways to specify the
+volume model for a scenario.
 
 The simplest is by using an anonymous (lambda) function:
 
@@ -14,16 +18,21 @@ The simplest is by using an anonymous (lambda) function:
 
    lambda start, end: 10
 
+This one-line Python function takes the start and end times and always
+returns 10, so Mite keeps ten journeys running for the whole test and
+never stops.
+
 More complex named functions can also be used.
 
 Mite also provides a simple DSL for specifying volume models, in the
 ``mite.volume_model`` module.  The components of the DSL are:
 
 ``Nothing(duration=1)``
-   Zero TPS for the specified duration
+   Zero journeys for the specified duration
 
 ``Constant(tps=1, duration=10)``
-   A constant number of tps for the specified duration
+   A constant number of journeys running at once for the specified
+   duration.  ``tps`` is that number, despite the name.
 
 ``Ramp(duration=10)``
    A smooth (linear) transition between the two volume model components
@@ -44,3 +53,99 @@ minutes, maintain for 50 minutes, ramp down for 5 minutes):
 
    volume_model = Constant(tps=1, duration=60) + Ramp(duration=300) + \
        Constant(tps=1000, duration=50) + Ramp(duration=300, to=0)
+
+.. _stopping-a-scenario:
+
+Stopping a scenario
+-------------------
+
+A scenario stops getting new journeys when its volume model or its
+datapool says it is finished.  The test ends when every scenario has
+finished and every running journey has returned.  Seeing
+``Removed scenario`` in the log is normal and does not cancel journeys
+that are running.
+
+How a scenario ends
+~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 45 35
+
+   * - Way
+     - What you do
+     - Ends when
+   * - Volume model
+     - Use the DSL, such as ``Constant`` or ``Ramp``, or raise
+       ``StopVolumeModel`` from your own model.
+     - The duration of the model passes.  A plain
+       ``lambda start, end: 10`` never stops.
+   * - Datapool
+     - Use ``IterableDataPool``, ``SingleRunDataPool`` or
+       ``SingleRunDataPoolWrapper``.  See :doc:`datapools`.
+     - The pool has no data left and raises ``DataPoolExhausted``.
+   * - ``oneshot_vm``
+     - Use ``oneshot_vm(...)`` as the volume model.
+     - It returns 1 once and then raises ``StopVolumeModel``.
+       ``mite journey run`` uses it.  See :ref:`oneshot-vm`.
+
+A scenario is removed for one of two causes, ``StopVolumeModel`` or
+``DataPoolExhausted``.  ``oneshot_vm`` ends a scenario by raising
+``StopVolumeModel``.
+
+Reading the log
+~~~~~~~~~~~~~~~
+
+Mite logs these lines at INFO level.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Log line
+     - Means
+   * - ``Removed scenario N because volume model raised StopVolumeModel``
+     - The volume model has finished. Mite will start no more journeys
+       for scenario N.
+   * - ``All scenarios have been removed from scenario tracker``
+     - The last scenario was removed, after its volume model finished.
+   * - ``Removed scenario N because data pool exhausted``
+     - The scenario's datapool raised ``DataPoolExhausted``. Mite will
+       start no more journeys for scenario N.
+   * - ``All scenarios removed from scenario tracker``
+     - The last scenario was removed, after its datapool ran out.
+
+"Removed" means Mite starts no more journeys for that scenario.  Running
+journeys finish, and the test is not over yet.  ``N`` is the scenario
+id, starting at 1 in the order of the scenario list, for example
+``Removed scenario 1 because volume model raised StopVolumeModel``.
+
+.. note::
+
+   The volume model line appears at the next period boundary after the
+   model finishes.  Mite asks the volume model for a new value every
+   period, one second by default, so the line can lag by up to one
+   period.  The datapool line appears on the first checkout attempt
+   after the last item was handed out, so the last journeys may still
+   be running when you see it.
+
+.. _oneshot-vm:
+
+oneshot_vm in detail
+~~~~~~~~~~~~~~~~~~~~
+
+``mite.volume_model.oneshot_vm(when=-1, stop_scenario=False)`` is a
+volume model that runs one journey.
+
+- It returns 1 once, the first time it is called with a start time
+  greater than ``when`` seconds.
+- After that it raises ``StopVolumeModel``.
+- With the default ``stop_scenario=False`` it returns 0 until ``when``
+  has passed.
+- With ``stop_scenario=True`` it raises on any call that is not the one
+  returning 1, including calls before ``when``.
+- For exactly one journey, combine it with a single-run datapool.
+- ``mite journey run`` does this.  It uses
+  ``oneshot_vm(stop_scenario=True)`` with the datapool you give it
+  wrapped in ``SingleRunDataPoolWrapper``, or no datapool if you give
+  none.

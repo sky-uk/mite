@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Record and replay a browser journey" href="har.html"><link rel="prev" title="Mite components" href="components.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Record and replay a browser journey" href="har.html"><link rel="prev" title="Specifying configuration for mite journeys" href="config.html">
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Writing mite journeys and scenarios - mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Writing mite journeys and scenarios - Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">mite documentation</div></a>
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -310,20 +321,19 @@ to messages with type <code class="docutils literal notranslate"><span class="pr
 all such messages.  For each message, the <code class="docutils literal notranslate"><span class="pre">data</span></code> is written as a
 msgpack dictionary into the file <code class="docutils literal notranslate"><span class="pre">recorder_data/{name}.msgpack</span></code>.</p>
 <p>We create a scenario that runs this journey for a specific amount of
-time at a specific rate, which will generate our test users.  If we have
-other types of data that need to be populated in the environment, we can
-write multiple journeys and run them as part of the same scenario.  By
-giving a different <code class="docutils literal notranslate"><span class="pre">name</span></code> to each kind of data we create, we will get
-different output files for each type of data.</p>
+time with a set number of journeys running at once.  This generates
+our test users.  If we have other types of data that need to be
+populated in the environment, we can write multiple journeys and run
+them as part of the same scenario.  By giving a different <code class="docutils literal notranslate"><span class="pre">name</span></code> to
+each kind of data we create, we will get different output files for
+each type of data.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The suggested approach to run the data creation journey for a
-specific time and TPS will generate an approximate number of test
-users.  If precise control of the number of users generated is
-needed, you should instead use a (nonrecyclable) datapool as input
-to the creation scenario.  The scenario will then be run once for
-each item in the data pool, creating a precisely specified number
-of users.</p>
+<p>The suggested approach of running the data creation journey for a
+specific time with a set number running at once will generate an
+approximate number of test users.  For an exact number of users, use
+<code class="docutils literal notranslate"><span class="pre">IterableDataPool</span></code> as the input to the creation scenario, see
+<a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a>.  The scenario then runs once per item.</p>
 </div>
 <p>The next step is to create a data pool for the usernames:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">msgpack</span>
@@ -354,43 +364,9 @@ are tuples; this is required by miteʼs data pool framework.</p>
 </pre></div>
 </div>
 </section>
-<section id="constructing-datapools">
-<span id="id2"></span><h2>Constructing datapools<a class="headerlink" href="#constructing-datapools" title="Link to this heading">¶</a></h2>
-<p>The example above builds a datapool by calling
-<code class="docutils literal notranslate"><span class="pre">RecyclableIterableDataPool</span></code> directly.  Mite also provides decorator
-equivalents, which are usually tidier: the code that builds the data stays
-in its own function scope instead of leaving temporary variables lying
-around at module level.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">msgpack</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">mite.datapools</span><span class="w"> </span><span class="kn">import</span> <span class="n">recyclable_iterable_datapool</span>
-
-<span class="nd">@recyclable_iterable_datapool</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">usernames_datapool</span><span class="p">():</span>
-    <span class="n">usernames</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"recorder_data/users.msgpack"</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">msgpack</span><span class="o">.</span><span class="n">Unpacker</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">raw</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_list</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-            <span class="n">usernames</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">msg</span><span class="p">[</span><span class="s2">"username"</span><span class="p">],))</span>
-    <span class="k">return</span> <span class="n">usernames</span>
-</pre></div>
-</div>
-<p>The decorator calls the function immediately and replaces it with the
-resulting datapool, so <code class="docutils literal notranslate"><span class="pre">usernames_datapool</span></code> above is a
-<code class="docutils literal notranslate"><span class="pre">RecyclableIterableDataPool</span></code> instance, not a function.  It can be passed
-to a scenario exactly like the directly-constructed pool.</p>
-<p>Two kinds of pool are available, each with a class and a decorator form:</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">IterableDataPool</span></code> / <code class="docutils literal notranslate"><span class="pre">iterable_datapool</span></code></dt><dd><p>Hands out each item exactly once.  Once the data is exhausted the pool
-raises <code class="docutils literal notranslate"><span class="pre">DataPoolExhausted</span></code> and the scenario stops.  This is the
-“nonrecyclable” pool referred to above: use it when every item must be
-consumed exactly once, such as a data creation scenario that should run
-a precise number of times.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">RecyclableIterableDataPool</span></code> / <code class="docutils literal notranslate"><span class="pre">recyclable_iterable_datapool</span></code></dt><dd><p>Items are returned to the pool when a journey checks them back in, so
-they are handed out again for the duration of the test.  Use this for
-load test journeys that need to keep running for longer than the
-available data would otherwise allow.</p>
-</dd>
-</dl>
+<section id="datapools">
+<h2>Datapools<a class="headerlink" href="#datapools" title="Link to this heading">¶</a></h2>
+<p>For the datapool types and the decorator forms, see <a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a>.</p>
 </section>
 </section>
 
@@ -408,14 +384,14 @@ available data would otherwise allow.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="components.html">
+          <a class="prev-page" href="config.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Mite components</div>
+                <div class="title">Specifying configuration for mite journeys</div>
                 
               </div>
             </a>
@@ -455,7 +431,7 @@ available data would otherwise allow.</p>
 <li><a class="reference internal" href="#">Writing mite journeys and scenarios</a><ul>
 <li><a class="reference internal" href="#journeys">Journeys</a></li>
 <li><a class="reference internal" href="#data-creation-scenarios">Data creation scenarios</a></li>
-<li><a class="reference internal" href="#constructing-datapools">Constructing datapools</a></li>
+<li><a class="reference internal" href="#datapools">Datapools</a></li>
 </ul>
 </li>
 </ul>

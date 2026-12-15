@@ -7,8 +7,8 @@
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="#"><div class="brand">mite documentation</div></a>
+      <a href="#"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -304,8 +315,23 @@ them are welcome.</p>
 <p>Bug reports, questions and pull requests are welcome. See
 <a class="reference external" href="https://github.com/sky-uk/mite/blob/master/CONTRIBUTING.md">CONTRIBUTING</a>
 for the workflow, coding standards, and how to reach the maintainers.</p>
+<div class="tip admonition">
+<p class="admonition-title">Which page do I need?</p>
+<ul class="simple">
+<li><p>New to Mite? Start with <a class="reference internal" href="tutorial.html"><span class="doc">Your first scenario</span></a>.</p></li>
+<li><p>Why did my test stop? Read <a class="reference internal" href="volume-model.html#stopping-a-scenario"><span class="std std-ref">Stopping a scenario</span></a> in
+<a class="reference internal" href="volume-model.html"><span class="doc">Volume model specification</span></a>.</p></li>
+<li><p>Choosing test data? Read <a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a>.</p></li>
+<li><p>Pacing a journey? Read <a class="reference internal" href="pacing.html"><span class="doc">Pacing journeys</span></a>.</p></li>
+<li><p>Passing settings into journeys? Read <a class="reference internal" href="config.html"><span class="doc">Specifying configuration for mite journeys</span></a>.</p></li>
+<li><p>Recording browser traffic? Read <a class="reference internal" href="har.html"><span class="doc">Record and replay a browser journey</span></a>.</p></li>
+<li><p>Using Mite as a CI pass/fail check? Read <a class="reference internal" href="benchmark.html"><span class="doc">Benchmark testing</span></a>.</p></li>
+<li><p>Skip Operating and reference until you deploy or operate a
+distributed run.</p></li>
+</ul>
+</div>
 <div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="tutorial.html#journeys">Journeys</a></li>
@@ -314,16 +340,47 @@ for the workflow, coding standards, and how to reach the maintainers.</p>
 <li class="toctree-l2"><a class="reference internal" href="tutorial.html#scenario">Scenario</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial.html#testing-the-journey">Testing the journey</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial.html#run-the-scenario">Run the scenario</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#next-steps">Next steps</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="components.html#distributed-components">Distributed components</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="datapools.html#how-to-choose">How to choose</a></li>
+<li class="toctree-l2"><a class="reference internal" href="datapools.html#how-a-datapool-works">How a datapool works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="datapools.html#the-core-datapools">The core datapools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="datapools.html#constructing-datapools">Constructing datapools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="datapools.html#writing-your-own">Writing your own</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="volume-model.html#stopping-a-scenario">Stopping a scenario</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="pacing.html#fixed-or-average">Fixed or average</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pacing.html#what-pacing-does-not-do">What pacing does not do</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="config.html#via-environment-variables">Via environment variables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="config.html#via-a-python-callable">Via a python callable</a></li>
+<li class="toctree-l2"><a class="reference internal" href="config.html#single-values-on-the-command-line">Single values on the command line</a></li>
+<li class="toctree-l2"><a class="reference internal" href="config.html#dynamically-in-the-scenario-function">Dynamically in the scenario function</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="journeys.html#journeys">Journeys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="journeys.html#data-creation-scenarios">Data creation scenarios</a></li>
-<li class="toctree-l2"><a class="reference internal" href="journeys.html#constructing-datapools">Constructing datapools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="journeys.html#datapools">Datapools</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a><ul>
@@ -334,14 +391,6 @@ for the workflow, coding standards, and how to reach the maintainers.</p>
 <li class="toctree-l2"><a class="reference internal" href="har.html#what-the-generated-file-looks-like">What the generated file looks like</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="config.html#via-environment-variables">Via environment variables</a></li>
-<li class="toctree-l2"><a class="reference internal" href="config.html#via-a-python-callable">Via a python callable</a></li>
-<li class="toctree-l2"><a class="reference internal" href="config.html#single-values-on-the-command-line">Single values on the command line</a></li>
-<li class="toctree-l2"><a class="reference internal" href="config.html#dynamically-in-the-scenario-function">Dynamically in the scenario function</a></li>
-</ul>
-</li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="benchmark.html#running-a-benchmark">Running a benchmark</a></li>
 <li class="toctree-l2"><a class="reference internal" href="benchmark.html#thresholds">Thresholds</a></li>
@@ -349,20 +398,29 @@ for the workflow, coding standards, and how to reach the maintainers.</p>
 <li class="toctree-l2"><a class="reference internal" href="benchmark.html#the-report">The report</a></li>
 </ul>
 </li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="components.html#distributed-components">Distributed components</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="design-deployment.html#design-of-mite">Design of mite</a></li>
 <li class="toctree-l2"><a class="reference internal" href="design-deployment.html#useful-topologies">Useful topologies</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="prometheus.html#id1">Prometheus</a></li>
-<li class="toctree-l2"><a class="reference internal" href="prometheus.html#id2">Grafana</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="stats.html#writing-custom-stats">Writing custom stats</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stats.html#configuring-custom-stats">Configuring custom stats</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stats.html#available-processors">Available processors</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="prometheus.html#id1">Prometheus</a></li>
+<li class="toctree-l2"><a class="reference internal" href="prometheus.html#id2">Grafana</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a><ul>
@@ -453,7 +511,9 @@ for the workflow, coding standards, and how to reach the maintainers.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Mite: the mighty performance testing framework</a><ul>
-<li><a class="reference internal" href="#contributing">Contributing</a></li>
+<li><a class="reference internal" href="#contributing">Contributing</a><ul>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

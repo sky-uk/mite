@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Mite components" href="components.html"><link rel="prev" title="Mite: the mighty performance testing framework" href="index.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Datapools" href="datapools.html"><link rel="prev" title="Mite: the mighty performance testing framework" href="index.html">
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Your first scenario - mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Your first scenario - Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">mite documentation</div></a>
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
 <ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Your first scenario</a></li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -271,9 +282,15 @@
         <article role="main" id="furo-main-content">
           <section id="your-first-scenario">
 <h1>Your first scenario<a class="headerlink" href="#your-first-scenario" title="Link to this heading">¶</a></h1>
-<p>Scenarios are a combination of 3 things, a set of journeys to run, a
-datapool to provide test data for the journey (if applicable), and a
-volume model.</p>
+<p>This page builds and runs one small test, <code class="docutils literal notranslate"><span class="pre">my_first_test.py</span></code>. A scenario
+has three parts:</p>
+<ul class="simple">
+<li><p>A journey is an async Python function that does the work of the test.</p></li>
+<li><p>A datapool hands each journey one item of test data.</p></li>
+<li><p>A volume model says how many journeys should be running at a time.</p></li>
+</ul>
+<p>Save the pieces together in one file. The complete file is at the end of
+the Scenario section.</p>
 <section id="journeys">
 <h2>Journeys<a class="headerlink" href="#journeys" title="Link to this heading">¶</a></h2>
 <p>Journeys are async python functions, and are where you put the logic of
@@ -308,40 +325,34 @@ that config value is sent to the log collector with
 </section>
 <section id="datapools">
 <h2>Datapools<a class="headerlink" href="#datapools" title="Link to this heading">¶</a></h2>
-<p>To feed data into your test journey, you’ll need a datapool. Several of
-these are already provided in mite and usually read data in from an
-iterable. To specify a custom datapool implementation, you simply need a
-class that implements a <code class="docutils literal notranslate"><span class="pre">checkin</span></code> method which adds data to the pool and
-a <code class="docutils literal notranslate"><span class="pre">checkout</span></code> method which removes data from the pool to be used by
-journeys.</p>
-<p>For the above journey, which expects two arguments, we will show an
-example of the RecyclableIterableDataPool.</p>
+<p>To feed data into your test journey, you’ll need a datapool, an object
+that hands out one item of test data per journey. The journey above
+expects two arguments, so each item is a tuple of two numbers. We use a
+<code class="docutils literal notranslate"><span class="pre">RecyclableIterableDataPool</span></code>. It hands items out and takes them back
+when the journey finishes.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">mite.datapools</span><span class="w"> </span><span class="kn">import</span> <span class="n">RecyclableIterableDataPool</span>
 
-<span class="n">datapool</span> <span class="o">=</span> <span class="n">RecyclableIterableDataPool</span><span class="p">([(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span><span class="o">+</span><span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5000</span><span class="p">)])</span>
+<span class="n">datapool</span> <span class="o">=</span> <span class="n">RecyclableIterableDataPool</span><span class="p">([(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5000</span><span class="p">)])</span>
 </pre></div>
 </div>
-<p>This pool will share data out to runners and check it back in when the
-runners are done with that block of data.  In this case it cycles
-through a list of tuples which each contain two integers.</p>
-<p>For the decorator forms of this and the other datapool types, see
-<a class="reference internal" href="journeys.html"><span class="doc">Writing mite journeys and scenarios</span></a>.</p>
+<p><a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a> covers the other datapool types, the decorator forms,
+and how to write your own.</p>
 </section>
 <section id="volume-model">
 <h2>Volume model<a class="headerlink" href="#volume-model" title="Link to this heading">¶</a></h2>
-<p>A volume model defines how many instances of the journey should be ran
-within a window of time.  The window is definied as a start and an end
-time (measured in seconds since the beginning of the test), which will be
-fed to the model by the framework.  This allows complex calculations to
-specify the current volume based on the current time.  The volume model
-can also raise <code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code> to inform mite that the load injection
-should stop for a given journey.  For this example we’ll use a simple
-volume model which merely runs ten journeys simultaneously, forever.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">volumemodel</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="mi">10</span>
+<p>A volume model is a function that takes a start and end time in seconds
+and returns how many journeys should be running. Mite calls it once per
+period, one second by default.</p>
+<p><code class="docutils literal notranslate"><span class="pre">mite.volume_model</span></code> has ready-made volume models. <code class="docutils literal notranslate"><span class="pre">Constant(tps=1,</span> <span class="pre">duration=5)</span></code> keeps one journey running for five seconds, then stops.
+Despite its name, <code class="docutils literal notranslate"><span class="pre">tps</span></code> is the number of journeys running at once, not a
+rate.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">mite.volume_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">Constant</span>
+
+<span class="n">volumemodel</span> <span class="o">=</span> <span class="n">Constant</span><span class="p">(</span><span class="n">tps</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Mite also provides a small DSL for building more realistic volume
-models; see <a class="reference internal" href="volume-model.html"><span class="doc">Volume model specification</span></a>.</p>
+<p>A plain function such as <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">start,</span> <span class="pre">end:</span> <span class="pre">10</span></code> never stops by itself.
+<a class="reference internal" href="volume-model.html"><span class="doc">Volume model specification</span></a> describes the full DSL and how scenarios end.</p>
 </section>
 <section id="scenario">
 <h2>Scenario<a class="headerlink" href="#scenario" title="Link to this heading">¶</a></h2>
@@ -350,7 +361,7 @@ scenario.  This is a simple as defining a function which returns
 a list of triplets of (journey name, datapool, volumemodel).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">scenario</span><span class="p">():</span>
     <span class="k">return</span> <span class="p">[</span>
-        <span class="p">[</span><span class="s1">'mite.example:journey'</span><span class="p">,</span> <span class="n">datapool</span><span class="p">,</span> <span class="n">volumemodel</span><span class="p">],</span>
+        <span class="p">[</span><span class="s1">'my_first_test:journey'</span><span class="p">,</span> <span class="n">datapool</span><span class="p">,</span> <span class="n">volumemodel</span><span class="p">],</span>
     <span class="p">]</span>
 </pre></div>
 </div>
@@ -364,6 +375,30 @@ name for the journey that allows any python process to find it.</p>
 <p>The volume model and data pool, on the other hand, are only used in the
 python process where the scenario function runs.  They are both python
 objects.</p>
+<p>Putting it together, <code class="docutils literal notranslate"><span class="pre">my_first_test.py</span></code> is:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">mite.datapools</span><span class="w"> </span><span class="kn">import</span> <span class="n">RecyclableIterableDataPool</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">mite.volume_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">Constant</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">journey</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">arg1</span><span class="p">,</span> <span class="n">arg2</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">ctx</span><span class="o">.</span><span class="n">transaction</span><span class="p">(</span><span class="s1">'test1'</span><span class="p">):</span>
+        <span class="n">ctx</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="s1">'test_message'</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'test_msg'</span><span class="p">,</span> <span class="s1">'Not set'</span><span class="p">),</span> <span class="nb">sum</span><span class="o">=</span><span class="n">arg1</span> <span class="o">+</span> <span class="n">arg2</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+
+
+<span class="n">datapool</span> <span class="o">=</span> <span class="n">RecyclableIterableDataPool</span><span class="p">([(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5000</span><span class="p">)])</span>
+
+<span class="n">volumemodel</span> <span class="o">=</span> <span class="n">Constant</span><span class="p">(</span><span class="n">tps</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">scenario</span><span class="p">():</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">[</span><span class="s1">'my_first_test:journey'</span><span class="p">,</span> <span class="n">datapool</span><span class="p">,</span> <span class="n">volumemodel</span><span class="p">],</span>
+    <span class="p">]</span>
+</pre></div>
+</div>
 </section>
 <section id="testing-the-journey">
 <h2>Testing the journey<a class="headerlink" href="#testing-the-journey" title="Link to this heading">¶</a></h2>
@@ -371,12 +406,21 @@ objects.</p>
 a scenario can be made up of multiple journeys.  This can be done with
 the <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">journey</span> <span class="pre">test</span></code> command.  We just need to pass the name of the
 journey and the datapool it requires:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">MITE_CONF_test_msg</span><span class="o">=</span><span class="s2">"Hello from mite"</span><span class="w"> </span>mite<span class="w"> </span>journey<span class="w"> </span><span class="nb">test</span><span class="w"> </span>mite.example:journey<span class="w"> </span>mite.example:datapool
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">MITE_CONF_test_msg</span><span class="o">=</span><span class="s2">"Hello from mite"</span><span class="w"> </span>mite<span class="w"> </span>journey<span class="w"> </span><span class="nb">test</span><span class="w"> </span>my_first_test:journey<span class="w"> </span>my_first_test:datapool
 </pre></div>
 </div>
+<p>Run these from the directory containing <code class="docutils literal notranslate"><span class="pre">my_first_test.py</span></code>. Mite
+imports the module from the current directory, so <code class="docutils literal notranslate"><span class="pre">PYTHONPATH=.</span></code> is not
+needed.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">journey</span> <span class="pre">test</span></code> runs until you press Ctrl-C. It uses <code class="docutils literal notranslate"><span class="pre">--volume</span></code>, not your
+volume model. A <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> traceback on exit is expected.</p>
+</div>
 <p>If something goes wrong, adding the <code class="docutils literal notranslate"><span class="pre">--debugging</span></code> flag to this command
-will drop excution into a debug session. The choice of debugger used can be
-managed by setting the <a class="reference external" href="https://www.python.org/dev/peps/pep-0553/#environment-variable"><code class="docutils literal notranslate"><span class="pre">PYTHONBREAKPOINT</span></code> environment variable</a>
+will drop execution into a debug session. The choice of debugger used can be
+managed by setting the
+<a class="reference external" href="https://www.python.org/dev/peps/pep-0553/#environment-variable"><code class="docutils literal notranslate"><span class="pre">PYTHONBREAKPOINT</span></code> environment variable</a>
 before running mite. Python’s built-in <a class="reference external" href="https://docs.python.org/3/library/pdb.html">pdb</a>
 debugger is invoked by default, but this can be changed to use, say, the
 <a class="reference external" href="https://github.com/gotcha/ipdb">ipdb debugger</a>:</p>
@@ -394,12 +438,26 @@ debugger is invoked by default, but this can be changed to use, say, the
 <h2>Run the scenario<a class="headerlink" href="#run-the-scenario" title="Link to this heading">¶</a></h2>
 <p>In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">MITE_CONF_test_msg</span><span class="o">=</span><span class="s2">"Hello from mite"</span><span class="w"> </span>mite<span class="w"> </span>scenario<span class="w"> </span><span class="nb">test</span><span class="w"> </span>mite.example:scenario
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">MITE_CONF_test_msg</span><span class="o">=</span><span class="s2">"Hello from mite"</span><span class="w"> </span>mite<span class="w"> </span>scenario<span class="w"> </span><span class="nb">test</span><span class="w"> </span>my_first_test:scenario
 </pre></div>
 </div>
+<p>The scenario is bounded, so the run ends by itself. Seeing
+<code class="docutils literal notranslate"><span class="pre">Removed</span> <span class="pre">scenario</span></code> in the log is normal, see <a class="reference internal" href="volume-model.html#stopping-a-scenario"><span class="std std-ref">Stopping a scenario</span></a>.</p>
+<p>The run writes raw logs to <code class="docutils literal notranslate"><span class="pre">collector_data/</span></code>, which you can read with
+<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">cat</span> <span class="pre">collector_data/current</span></code>, and creates <code class="docutils literal notranslate"><span class="pre">recorder_data/</span></code>. Add both
+folders to your <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code>, see <a class="reference internal" href="components.html#collector-component"><span class="std std-ref">Collector</span></a>.</p>
 <p>To scale this up across machines, see <a class="reference internal" href="design-deployment.html"><span class="doc">Design and deployment</span></a>.</p>
 <p>To use a run as a pass/fail check with a summary report, for example in
 CI, see <a class="reference internal" href="benchmark.html"><span class="doc">Benchmark testing</span></a>.</p>
+</section>
+<section id="next-steps">
+<h2>Next steps<a class="headerlink" href="#next-steps" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a> lists the datapool types and what they do when empty.</p></li>
+<li><p><a class="reference internal" href="volume-model.html"><span class="doc">Volume model specification</span></a> explains shaping load and stopping a scenario.</p></li>
+<li><p><a class="reference internal" href="pacing.html"><span class="doc">Pacing journeys</span></a> shows how to control how often each journey repeats.</p></li>
+<li><p><a class="reference internal" href="config.html"><span class="doc">Specifying configuration for mite journeys</span></a> describes how to supply configuration to journeys.</p></li>
+</ul>
 </section>
 </section>
 
@@ -408,12 +466,12 @@ CI, see <a class="reference internal" href="benchmark.html"><span class="doc">Be
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="components.html">
+          <a class="next-page" href="datapools.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Mite components</div>
+                <div class="title">Datapools</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -471,6 +529,7 @@ CI, see <a class="reference internal" href="benchmark.html"><span class="doc">Be
 <li><a class="reference internal" href="#scenario">Scenario</a></li>
 <li><a class="reference internal" href="#testing-the-journey">Testing the journey</a></li>
 <li><a class="reference internal" href="#run-the-scenario">Run the scenario</a></li>
+<li><a class="reference internal" href="#next-steps">Next steps</a></li>
 </ul>
 </li>
 </ul>

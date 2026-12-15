@@ -3,12 +3,12 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Specifying configuration for mite journeys" href="config.html"><link rel="prev" title="Record and replay a browser journey" href="har.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Pacing journeys" href="pacing.html"><link rel="prev" title="Datapools" href="datapools.html">
         <link rel="prefetch" href="_static/mite.png" as="image">
         <link rel="prefetch" href="_static/mite.png" as="image">
 
-    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Volume model specification - mite documentation</title>
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Volume model specification - Mite documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
@@ -171,7 +171,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">mite documentation</div></a>
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
           <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
         </button>
       </div>
-      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
         <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
       </label>
     </div>
@@ -196,7 +196,7 @@
     <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">mite documentation</span>
+  <span class="sidebar-brand-text">Mite documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -204,18 +204,29 @@
   <input type="hidden" name="area" value="default">
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
-  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
-<ul class="current">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
-<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Volume model specification</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
 <li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="components.html">Mite components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
-<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
 <li class="toctree-l1"><a class="reference internal" href="influxdb.html">InfluxDB</a></li>
 <li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -264,29 +275,36 @@
               <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
             </button>
           </div>
-          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
             <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
           </label>
         </div>
         <article role="main" id="furo-main-content">
           <section id="volume-model-specification">
 <h1>Volume model specification<a class="headerlink" href="#volume-model-specification" title="Link to this heading">¶</a></h1>
+<p>Most tests only need the DSL below.  If a test ended unexpectedly, read
+<a class="reference internal" href="#stopping-a-scenario"><span class="std std-ref">Stopping a scenario</span></a>.</p>
 <p>A mite volume model should be a callable accepting two arguments, the
 start and end times (in seconds).  It should return an integer,
-indicating the number of transaction per second to run during this
-interval.  There are several ways to specify the volume model for a
-scenario.</p>
+indicating the number of journeys to have running during this
+interval.  Mite compares it with the journeys already running and starts
+only enough to fill the gap.  There are several ways to specify the
+volume model for a scenario.</p>
 <p>The simplest is by using an anonymous (lambda) function:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">lambda</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="mi">10</span>
 </pre></div>
 </div>
+<p>This one-line Python function takes the start and end times and always
+returns 10, so Mite keeps ten journeys running for the whole test and
+never stops.</p>
 <p>More complex named functions can also be used.</p>
 <p>Mite also provides a simple DSL for specifying volume models, in the
 <code class="docutils literal notranslate"><span class="pre">mite.volume_model</span></code> module.  The components of the DSL are:</p>
 <dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">Nothing(duration=1)</span></code></dt><dd><p>Zero TPS for the specified duration</p>
+<dt><code class="docutils literal notranslate"><span class="pre">Nothing(duration=1)</span></code></dt><dd><p>Zero journeys for the specified duration</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">Constant(tps=1,</span> <span class="pre">duration=10)</span></code></dt><dd><p>A constant number of tps for the specified duration</p>
+<dt><code class="docutils literal notranslate"><span class="pre">Constant(tps=1,</span> <span class="pre">duration=10)</span></code></dt><dd><p>A constant number of journeys running at once for the specified
+duration.  <code class="docutils literal notranslate"><span class="pre">tps</span></code> is that number, despite the name.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">Ramp(duration=10)</span></code></dt><dd><p>A smooth (linear) transition between the two volume model components
 on either side of the ramp term.  If the ramp appears between two
@@ -306,6 +324,118 @@ minutes, maintain for 50 minutes, ramp down for 5 minutes):</p>
     <span class="n">Constant</span><span class="p">(</span><span class="n">tps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span> <span class="o">+</span> <span class="n">Ramp</span><span class="p">(</span><span class="n">duration</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
+<section id="stopping-a-scenario">
+<span id="id1"></span><h2>Stopping a scenario<a class="headerlink" href="#stopping-a-scenario" title="Link to this heading">¶</a></h2>
+<p>A scenario stops getting new journeys when its volume model or its
+datapool says it is finished.  The test ends when every scenario has
+finished and every running journey has returned.  Seeing
+<code class="docutils literal notranslate"><span class="pre">Removed</span> <span class="pre">scenario</span></code> in the log is normal and does not cancel journeys
+that are running.</p>
+<section id="how-a-scenario-ends">
+<h3>How a scenario ends<a class="headerlink" href="#how-a-scenario-ends" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 45.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Way</p></th>
+<th class="head"><p>What you do</p></th>
+<th class="head"><p>Ends when</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Volume model</p></td>
+<td><p>Use the DSL, such as <code class="docutils literal notranslate"><span class="pre">Constant</span></code> or <code class="docutils literal notranslate"><span class="pre">Ramp</span></code>, or raise
+<code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code> from your own model.</p></td>
+<td><p>The duration of the model passes.  A plain
+<code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">start,</span> <span class="pre">end:</span> <span class="pre">10</span></code> never stops.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Datapool</p></td>
+<td><p>Use <code class="docutils literal notranslate"><span class="pre">IterableDataPool</span></code>, <code class="docutils literal notranslate"><span class="pre">SingleRunDataPool</span></code> or
+<code class="docutils literal notranslate"><span class="pre">SingleRunDataPoolWrapper</span></code>.  See <a class="reference internal" href="datapools.html"><span class="doc">Datapools</span></a>.</p></td>
+<td><p>The pool has no data left and raises <code class="docutils literal notranslate"><span class="pre">DataPoolExhausted</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">oneshot_vm</span></code></p></td>
+<td><p>Use <code class="docutils literal notranslate"><span class="pre">oneshot_vm(...)</span></code> as the volume model.</p></td>
+<td><p>It returns 1 once and then raises <code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code>.
+<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">journey</span> <span class="pre">run</span></code> uses it.  See <a class="reference internal" href="#oneshot-vm"><span class="std std-ref">oneshot_vm in detail</span></a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A scenario is removed for one of two causes, <code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code> or
+<code class="docutils literal notranslate"><span class="pre">DataPoolExhausted</span></code>.  <code class="docutils literal notranslate"><span class="pre">oneshot_vm</span></code> ends a scenario by raising
+<code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code>.</p>
+</section>
+<section id="reading-the-log">
+<h3>Reading the log<a class="headerlink" href="#reading-the-log" title="Link to this heading">¶</a></h3>
+<p>Mite logs these lines at INFO level.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 45.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Log line</p></th>
+<th class="head"><p>Means</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Removed</span> <span class="pre">scenario</span> <span class="pre">N</span> <span class="pre">because</span> <span class="pre">volume</span> <span class="pre">model</span> <span class="pre">raised</span> <span class="pre">StopVolumeModel</span></code></p></td>
+<td><p>The volume model has finished. Mite will start no more journeys
+for scenario N.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">All</span> <span class="pre">scenarios</span> <span class="pre">have</span> <span class="pre">been</span> <span class="pre">removed</span> <span class="pre">from</span> <span class="pre">scenario</span> <span class="pre">tracker</span></code></p></td>
+<td><p>The last scenario was removed, after its volume model finished.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Removed</span> <span class="pre">scenario</span> <span class="pre">N</span> <span class="pre">because</span> <span class="pre">data</span> <span class="pre">pool</span> <span class="pre">exhausted</span></code></p></td>
+<td><p>The scenario’s datapool raised <code class="docutils literal notranslate"><span class="pre">DataPoolExhausted</span></code>. Mite will
+start no more journeys for scenario N.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">All</span> <span class="pre">scenarios</span> <span class="pre">removed</span> <span class="pre">from</span> <span class="pre">scenario</span> <span class="pre">tracker</span></code></p></td>
+<td><p>The last scenario was removed, after its datapool ran out.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>“Removed” means Mite starts no more journeys for that scenario.  Running
+journeys finish, and the test is not over yet.  <code class="docutils literal notranslate"><span class="pre">N</span></code> is the scenario
+id, starting at 1 in the order of the scenario list, for example
+<code class="docutils literal notranslate"><span class="pre">Removed</span> <span class="pre">scenario</span> <span class="pre">1</span> <span class="pre">because</span> <span class="pre">volume</span> <span class="pre">model</span> <span class="pre">raised</span> <span class="pre">StopVolumeModel</span></code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The volume model line appears at the next period boundary after the
+model finishes.  Mite asks the volume model for a new value every
+period, one second by default, so the line can lag by up to one
+period.  The datapool line appears on the first checkout attempt
+after the last item was handed out, so the last journeys may still
+be running when you see it.</p>
+</div>
+</section>
+<section id="oneshot-vm-in-detail">
+<span id="oneshot-vm"></span><h3>oneshot_vm in detail<a class="headerlink" href="#oneshot-vm-in-detail" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">mite.volume_model.oneshot_vm(when=-1,</span> <span class="pre">stop_scenario=False)</span></code> is a
+volume model that runs one journey.</p>
+<ul class="simple">
+<li><p>It returns 1 once, the first time it is called with a start time
+greater than <code class="docutils literal notranslate"><span class="pre">when</span></code> seconds.</p></li>
+<li><p>After that it raises <code class="docutils literal notranslate"><span class="pre">StopVolumeModel</span></code>.</p></li>
+<li><p>With the default <code class="docutils literal notranslate"><span class="pre">stop_scenario=False</span></code> it returns 0 until <code class="docutils literal notranslate"><span class="pre">when</span></code>
+has passed.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">stop_scenario=True</span></code> it raises on any call that is not the one
+returning 1, including calls before <code class="docutils literal notranslate"><span class="pre">when</span></code>.</p></li>
+<li><p>For exactly one journey, combine it with a single-run datapool.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">journey</span> <span class="pre">run</span></code> does this.  It uses
+<code class="docutils literal notranslate"><span class="pre">oneshot_vm(stop_scenario=True)</span></code> with the datapool you give it
+wrapped in <code class="docutils literal notranslate"><span class="pre">SingleRunDataPoolWrapper</span></code>, or no datapool if you give
+none.</p></li>
+</ul>
+</section>
+</section>
 </section>
 
         </article>
@@ -313,23 +443,23 @@ minutes, maintain for 50 minutes, ramp down for 5 minutes):</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="config.html">
+          <a class="next-page" href="pacing.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Specifying configuration for mite journeys</div>
+                <div class="title">Pacing journeys</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="har.html">
+          <a class="prev-page" href="datapools.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Record and replay a browser journey</div>
+                <div class="title">Datapools</div>
                 
               </div>
             </a>
@@ -354,8 +484,32 @@ minutes, maintain for 50 minutes, ramp down for 5 minutes):</p>
         
       </footer>
     </div>
-    <aside class="toc-drawer no-toc">
+    <aside class="toc-drawer">
       
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Volume model specification</a><ul>
+<li><a class="reference internal" href="#stopping-a-scenario">Stopping a scenario</a><ul>
+<li><a class="reference internal" href="#how-a-scenario-ends">How a scenario ends</a></li>
+<li><a class="reference internal" href="#reading-the-log">Reading the log</a></li>
+<li><a class="reference internal" href="#oneshot-vm-in-detail">oneshot_vm in detail</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
       
       
     </aside>
