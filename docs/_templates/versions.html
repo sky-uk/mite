@@ -1,0 +1,10 @@
+{% if versions %}
+<div class="sidebar-tree">
+  <p class="caption"><span class="caption-text">Versions</span></p>
+  <ul>
+    {% for item in versions.branches %}
+    <li><a href="{{ item.url }}">{{ item.name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}

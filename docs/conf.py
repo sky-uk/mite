@@ -27,7 +27,7 @@ author = 'Sky UK - SRE Performance engineers'
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = ["sphinx.ext.graphviz", "sphinx.ext.intersphinx", "myst_parser"]
+extensions = ["sphinx.ext.graphviz", "sphinx.ext.intersphinx", "myst_parser", "sphinx_multiversion"]
 
 # Generate anchors for Markdown headings up to level 3, so in-page links like
 # [Layers](#layers) resolve. Without this, MyST emits an unresolved-reference
@@ -54,6 +54,29 @@ html_title = 'Mite documentation'
 
 # Holds the logo referenced by light_logo/dark_logo below.
 html_static_path = ['_static']
+
+# Holds the reference to the list of templates for the versioning
+templates_path = [
+    "_templates",
+]
+
+html_sidebars = {
+    "**": [
+        "sidebar/brand.html",
+        "sidebar/search.html",
+        "sidebar/scroll-start.html",
+        "sidebar/navigation.html",
+        "versions.html",
+        "sidebar/scroll-end.html",
+    ],
+}
+
+# sphinx-multiversion: build only these branches, no tags. It builds from
+# committed content, so changes must be committed on the branch.
+smv_branch_whitelist = r"^(master|mite-v4-major-release)$"
+smv_tag_whitelist = r"^$"
+smv_remote_whitelist = None
+smv_released_pattern = r"^$"
 
 # Font Awesome, loaded from a CDN. The GitHub glyphs in the announcement
 # banner and the footer icon below are styled purely by these classes, so
