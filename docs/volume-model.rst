@@ -81,6 +81,16 @@ The controller logs these lines from ``mite/scenario.py``.
        data pool.
      - The test has ended. Journeys may still be running.
 
+In these lines ``N`` stands for the scenario id, which the log shows as
+a number.  Ids start at 1 in the order of the scenario list, so you may
+see ``Removed scenario 1 because volume model raised StopVolumeModel``.
+
+The volume model line appears at the next period boundary after the
+model finishes.  The controller uses a period of one second by default,
+so the line can lag by up to one period.  The datapool line appears on
+the first checkout attempt after the last item was handed out, so the
+last journeys may still be running when you see it.
+
 "Removed" only means that the controller will schedule no more journeys
 for that scenario.  Journeys already running finish.  The test ends when
 no scenario is active and no runner is still active, as checked by the

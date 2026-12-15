@@ -182,6 +182,12 @@ the necessary fixtures, run the following command:
 MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
 ```
 
+A local run creates a `collector_data/` directory in the current
+directory, holding the raw log lines the journeys produced. Read them with
+`mite cat collector_data/current`. A `recorder_data/` directory appears
+beside it. If you run mite inside a git repository, you can commit these
+folders by mistake, so add both to your `.gitignore`. See {ref}`collector-component` for the file layout.
+
 To scale this up across machines, see {doc}`design-deployment`.
 
 To use a run as a pass/fail check with a summary report, for example in

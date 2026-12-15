@@ -55,13 +55,15 @@ The default in socket is ``tcp://127.0.0.1:14304``` which we previously
 told our duplicator to output on.  The default output socket is on
 port 14305.
 
+.. _collector-component:
+
 Collector
 ---------
 
 The mite collector is an optional component designed to write the raw
-logs to files.  It defaults to writing 10000 log lines to a file before
-rolling and timestamping the file.  The most recent file is named
-``current``.  Again, as many of these can be run as is necessary to
+logs to files.  It defaults to writing 100000 log lines to a file before
+rolling and timestamping the file.  Set ``--collector-roll`` to change
+that number.  Again, as many of these can be run as is necessary to
 achieve throughput.  However, each collector must be passed a different
 ``--collector-dir``, to avoid them overwriting each otherʼs logs.  The
 log lines will be round-robined across all the collectorsʼ output
@@ -70,6 +72,43 @@ directories.
 .. code-block:: sh
 
    mite collector --collector-dir mite-logs
+
+The collector writes the file ``current`` and the file
+``current_start_time``, which holds the Unix time at which ``current``
+began.  When ``current`` reaches the roll size, the collector renames it
+to ``<start>_<end>_<counter>``.  Here ``start`` and ``end`` are Unix
+times in whole seconds and ``counter`` counts up from 0.  If the
+collector has an id, the id sits before the counter.  Nothing deletes
+old files, so clear the directory yourself when you no longer need them.
+
+Reading the files
+~~~~~~~~~~~~~~~~~
+
+The collector writes `msgpack`_ by default, which you cannot read
+directly.  ``mite cat`` prints a file as one JSON object per line.  It
+also reads the msgpack files that the recorder writes.  The option
+``--prettify-timestamps`` converts the ``time``, ``start_time`` and
+``end_time`` fields to ISO dates.
+
+.. code-block:: sh
+
+   mite cat collector_data/current
+   mite cat --prettify-timestamps collector_data/current
+
+You can pipe the output to tools such as ``grep`` or ``jq``.  Mite does
+not depend on either of them.  If you start the collector with
+``--collector-use-json``, it already writes JSON lines, so you do not
+need ``mite cat`` for those files.
+
+.. warning::
+
+   Every local run creates a ``collector_data/`` directory and a
+   ``recorder_data/`` directory in the current working directory.  This
+   covers ``mite scenario test``, ``mite journey test`` and
+   ``mite journey run``, and it covers a collector or recorder you start
+   with the default options.  If you run mite inside a git repository,
+   you can commit these folders by mistake.  Add ``collector_data/`` and
+   ``recorder_data/`` to your ``.gitignore``.
 
 .. _recorder-component:
 
@@ -87,9 +126,8 @@ argument to specify a folder where files are created.
 
    mite recorder
 
-Logs are compressed with `msgpack`_; the repo includes a ``cat_msgpack.py``
-script for quickly dumping their contents (but the most common usage will
-be to read them in programmatically in test journey files).  We could also
+Logs are compressed with `msgpack`_.  The most common usage is to read
+them programmatically in test journey files.  We could also
 have specified an optional inbound socket but here we are relying on the
 default of ``tcp://127.0.0.1:14303``, previously specified as an output
 socket for the duplicator.
