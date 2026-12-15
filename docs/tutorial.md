@@ -1,12 +1,14 @@
 # Your first scenario
 
-Scenarios are a combination of 3 things, a set of journeys to run, a
-datapool to provide test data for the journey (if applicable), and a
-volume model.
+This page builds and runs one small test, `my_first_test.py`. A scenario
+has three parts:
 
-This page builds one small module, `my_first_test.py`, a piece at a time,
-and then runs it. Save the pieces together in one file. The complete file
-is at the end of the Scenario section.
+- A journey is an async Python function that does the work of the test.
+- A datapool hands each journey one item of test data.
+- A volume model says how many journeys should be running at a time.
+
+Save the pieces together in one file. The complete file is at the end of
+the Scenario section.
 
 ## Journeys
 
@@ -63,16 +65,14 @@ and how to write your own.
 
 ## Volume model
 
-A volume model defines how many instances of the journey should be
-running during a window of time.  The window is defined as a start and an end
-time (measured in seconds since the beginning of the test), which will be
-fed to the model by the framework. The volume model can also raise
-`StopVolumeModel` to tell mite to stop starting journeys for a scenario.
+A volume model is a function that takes a start and end time in seconds
+and returns how many journeys should be running. Mite calls it once per
+period, one second by default.
 
-Mite provides a small DSL for volume models that does this for you. For
-this example we keep one journey running at a time for five seconds, then
-stop. The `tps` value is the number of journeys the model asks to have
-running at once, not a start rate.
+`mite.volume_model` has ready-made volume models. `Constant(tps=1,
+duration=5)` keeps one journey running for five seconds, then stops.
+Despite its name, `tps` is the number of journeys running at once, not a
+rate.
 
 ```python
 from mite.volume_model import Constant
@@ -149,14 +149,15 @@ Run these from the directory containing `my_first_test.py`. Mite
 imports the module from the current directory, so `PYTHONPATH=.` is not
 needed.
 
-`journey test` runs until you stop it. Its volume comes from its
-`--volume` option, not from your volume model, and nothing bounds it.
-Press Ctrl-C to stop it. You will see a `KeyboardInterrupt` traceback,
-which is expected. The same happens with any unbounded scenario.
+```{note}
+`journey test` runs until you press Ctrl-C. It uses `--volume`, not your
+volume model. A `KeyboardInterrupt` traceback on exit is expected.
+```
 
 If something goes wrong, adding the `--debugging` flag to this command
-will drop excution into a debug session. The choice of debugger used can be
-managed by setting the [`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
+will drop execution into a debug session. The choice of debugger used can be
+managed by setting the
+[`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
 before running mite. Python's built-in [pdb](https://docs.python.org/3/library/pdb.html)
 debugger is invoked by default, but this can be changed to use, say, the
 [ipdb debugger](https://github.com/gotcha/ipdb):
@@ -182,24 +183,21 @@ the necessary fixtures, run the following command:
 MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
 ```
 
-A local run creates a `collector_data/` directory in the current
-directory, holding the raw log lines the journeys produced. Read them with
-`mite cat collector_data/current`. A `recorder_data/` directory appears
-beside it. If you run mite inside a git repository, you can commit these
-folders by mistake, so add both to your `.gitignore`. See {ref}`collector-component` for the file layout.
+The scenario is bounded, so the run ends by itself. Seeing
+`Removed scenario` in the log is normal, see {ref}`stopping-a-scenario`.
+
+The run writes raw logs to `collector_data/`, which you can read with
+`mite cat collector_data/current`, and creates `recorder_data/`. Add both
+folders to your `.gitignore`, see {ref}`collector-component`.
 
 To scale this up across machines, see {doc}`design-deployment`.
 
 To use a run as a pass/fail check with a summary report, for example in
 CI, see {doc}`benchmark`.
 
-The scenario above is bounded, so this run ends by itself a few seconds
-after the volume model finishes. Log lines saying `Removed scenario`
-are normal, see {ref}`stopping-a-scenario`.
-
 ## Next steps
 
-- {doc}`datapools` covers the datapool types and what they do when empty.
-- {doc}`volume-model` covers shaping load and stopping a scenario.
-- {doc}`pacing` covers controlling how often each journey repeats.
-- {doc}`config` covers supplying configuration to journeys.
+- {doc}`datapools` lists the datapool types and what they do when empty.
+- {doc}`volume-model` explains shaping load and stopping a scenario.
+- {doc}`pacing` shows how to control how often each journey repeats.
+- {doc}`config` describes how to supply configuration to journeys.

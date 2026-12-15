@@ -73,13 +73,15 @@ directories.
 
    mite collector --collector-dir mite-logs
 
-The collector writes the file ``current`` and the file
-``current_start_time``, which holds the Unix time at which ``current``
-began.  When ``current`` reaches the roll size, the collector renames it
-to ``<start>_<end>_<counter>``.  Here ``start`` and ``end`` are Unix
-times in whole seconds and ``counter`` counts up from 0.  If the
-collector has an id, the id sits before the counter.  Nothing deletes
-old files, so clear the directory yourself when you no longer need them.
+The collector directory holds these files:
+
+* ``current`` is the file being written.
+* ``current_start_time`` holds the start time of ``current`` in Unix
+  seconds.
+* Rolled files are named ``<start>_<end>_<counter>``.  ``start`` and
+  ``end`` are whole Unix seconds, and ``counter`` starts at 0.  The
+  collector id goes before the counter when one is set.
+* Nothing deletes old files.
 
 Reading the files
 ~~~~~~~~~~~~~~~~~
@@ -95,20 +97,19 @@ also reads the msgpack files that the recorder writes.  The option
    mite cat collector_data/current
    mite cat --prettify-timestamps collector_data/current
 
-You can pipe the output to tools such as ``grep`` or ``jq``.  Mite does
-not depend on either of them.  If you start the collector with
-``--collector-use-json``, it already writes JSON lines, so you do not
-need ``mite cat`` for those files.
+You can pipe the output to tools such as ``grep`` or ``jq``.  If you
+start the collector with ``--collector-use-json``, it writes JSON lines
+instead of msgpack, so you do not need ``mite cat`` for those files.
+JSON lines take more disk space than msgpack.  For the log lines of the
+tutorial scenario, the JSON version was about 40% larger.  The
+difference adds up on long or high-volume runs, so keep the default
+msgpack unless you need to read the files without ``mite cat``.
 
 .. warning::
 
-   Every local run creates a ``collector_data/`` directory and a
-   ``recorder_data/`` directory in the current working directory.  This
-   covers ``mite scenario test``, ``mite journey test`` and
-   ``mite journey run``, and it covers a collector or recorder you start
-   with the default options.  If you run mite inside a git repository,
-   you can commit these folders by mistake.  Add ``collector_data/`` and
-   ``recorder_data/`` to your ``.gitignore``.
+   Every local run creates ``collector_data/`` and ``recorder_data/``
+   in the current directory.  Inside a git repository you can commit
+   them by mistake, so add both to your ``.gitignore``.
 
 .. _recorder-component:
 
@@ -126,11 +127,12 @@ argument to specify a folder where files are created.
 
    mite recorder
 
-Logs are compressed with `msgpack`_.  The most common usage is to read
-them programmatically in test journey files.  We could also
-have specified an optional inbound socket but here we are relying on the
-default of ``tcp://127.0.0.1:14303``, previously specified as an output
-socket for the duplicator.
+Logs are compressed with `msgpack`_.  Journeys usually read these files
+back in Python, see :ref:`data-creation-scenarios`.
+
+We could also have specified an optional inbound socket but here we are
+relying on the default of ``tcp://127.0.0.1:14303``, previously
+specified as an output socket for the duplicator.
 
 .. _msgpack: https://msgpack.org/index.html
 

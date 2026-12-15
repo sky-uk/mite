@@ -1,18 +1,23 @@
 # Datapools
 
-A datapool supplies the test data for a journey.  Each time the volume
-model asks for a journey to start, mite checks an item out of the
-scenario's datapool and passes it to the journey. When the journey
-finishes, mite checks the item back in. If the scenario has already been
-removed by then, mite skips the check-in.
+Read this page after the tutorial, when you need to choose or write a
+datapool.
 
-A datapool is any object with two async methods:
+## How to choose
 
-- `checkout(config)` returns a `DataPoolItem`, which has an `id` and the
-  `data`. When there is nothing left to hand out, it raises
-  `DataPoolExhausted`.
-- `checkin(id)` is called with the item's `id` when the journey that used
-  it has finished. Mite skips it if the scenario has been removed by then.
+| Need | Use |
+| --- | --- |
+| Journeys keep running for longer than the data lasts, and items can be reused | `RecyclableIterableDataPool` |
+| Every item is used exactly once, for example to create an exact number of users | `IterableDataPool` |
+| The journey needs data for a single run only | `SingleRunDataPool` |
+| The journey needs no data | `None` |
+
+## How a datapool works
+
+A datapool supplies one item of test data each time a journey starts.
+Mite returns the item when the journey finishes. Mite ships four
+datapools in `mite.datapools`, described below, and you can write your
+own.
 
 The item's `data` must be a tuple. Mite unpacks it into the journey's
 arguments after the context. A journey `async def journey(ctx, a, b)`
@@ -30,16 +35,14 @@ All of these live in `mite.datapools`.
   out, `checkout` raises `DataPoolExhausted`.  `checkin` does nothing.
 
 `RecyclableIterableDataPool`
-: Wraps an iterable, which it reads into a tuple on first use, and hands
-  items out in order. `checkin` puts an item back, so the pool hands it
-  out again. If every item is checked out at once, `checkout` raises a
-  plain `Exception("Recyclable iterable datapool was emptied!")`, not
-  `DataPoolExhausted`. Nothing in mite catches that exception. In
-  `mite scenario test` it propagates out of the controller's work request
-  into the runner, and the test ends with a traceback. This was observed
-  with a one-item pool and a journey that was still running when a second
-  was requested. The pool needs at least as many items as journeys that
-  can be running at once.
+: Hands items out in order, and `checkin` returns an item for reuse.
+  Give it at least as many items as journeys running at once.
+
+```{warning}
+If every item of a `RecyclableIterableDataPool` is checked out,
+`checkout` raises a plain `Exception`, not `DataPoolExhausted`. Mite does
+not catch it, so `mite scenario test` ends with a traceback.
+```
 
 `SingleRunDataPool(data_item)`
 : Hands out one item, `(data_item,)`, exactly once, then raises
@@ -51,20 +54,19 @@ All of these live in `mite.datapools`.
   to the wrapped pool.  `mite journey run` uses it.
 
 When a scenario's datapool raises `DataPoolExhausted`, the scenario is
-stopped; see {ref}`stopping-a-scenario` for what that means and what the
+stopped. See {ref}`stopping-a-scenario` for what that means and what the
 resulting log lines look like.
 
 {doc}`plugins/db_datapool` describes database-backed pools. Mite also has
-`S3IterableDataPool` and `S3RecyclableIterableDataPool`, which are not
-actively supported.
+`S3IterableDataPool` and `S3RecyclableIterableDataPool`. The maintainers
+do not actively support them.
 
 (constructing-datapools)=
 ## Constructing datapools
 
 The data creation example in {doc}`journeys` builds a datapool by calling
 `RecyclableIterableDataPool` directly.  Mite also provides decorator
-equivalents. These keep the code that builds the data in its own function
-scope, so no temporary variables remain at module level.
+equivalents. Decorators keep the data-building code inside a function.
 
 ```python
 import msgpack
@@ -82,21 +84,16 @@ def usernames_datapool():
 The decorator calls the function immediately and replaces it with the
 resulting datapool, so `usernames_datapool` above is a
 `RecyclableIterableDataPool` instance, not a function. You pass it to a
-scenario the same way as a directly constructed pool.
+scenario the same way as a directly constructed pool, and
 `iterable_datapool` does the same for `IterableDataPool`.
 
 ## Writing your own
 
-Implement `checkout(config)` and `checkin(id)` as async methods, as above.
-Return `DataPoolItem(id, data)` from `checkout`, with `data` a tuple, and
-raise `DataPoolExhausted` (imported from `mite.datapools`) if the pool
-should end the scenario.
+A datapool is any object with two async methods:
 
-## How to choose
-
-- Journeys must keep running for longer than the data lasts, and items
-  can be reused: `RecyclableIterableDataPool`.
-- Every item must be used exactly once, for example when creating a
-  precise number of users: `IterableDataPool`.
-- The journey needs data for a single run only: `SingleRunDataPool`.
-- The journey needs no data: use `None`.
+- `checkout(config)` returns a `DataPoolItem(id, data)`, with `data` a
+  tuple. When there is nothing left to hand out, it raises
+  `DataPoolExhausted`, imported from `mite.datapools`. This ends the
+  scenario.
+- `checkin(id)` is called with the item's `id` when the journey that used
+  it has finished. Mite skips it if the scenario has been removed by then.

@@ -50,7 +50,7 @@ html_theme = 'furo'
 # "{project} {release} documentation", which would render with a doubled space
 # where the version should be. Furo shows this string in the sidebar brand and
 # the mobile header, so the gap is visible.
-html_title = 'mite documentation'
+html_title = 'Mite documentation'
 
 # Holds the logo referenced by light_logo/dark_logo below.
 html_static_path = ['_static']
@@ -83,6 +83,8 @@ html_theme_options = {
         },
     ],
 }
+html_favicon = "_static/mite.png"
+
 
 
 intersphinx_mapping = {'python': ('https://docs.python.org/3', None)}

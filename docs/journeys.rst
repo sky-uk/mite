@@ -55,22 +55,20 @@ all such messages.  For each message, the ``data`` is written as a
 msgpack dictionary into the file ``recorder_data/{name}.msgpack``.
 
 We create a scenario that runs this journey for a specific amount of
-time with a set number of journeys running at once, which will generate
-our test users.  If we have other types of data that need to be populated in the environment, we can
-write multiple journeys and run them as part of the same scenario.  By
-giving a different ``name`` to each kind of data we create, we will get
-different output files for each type of data.
+time with a set number of journeys running at once.  This generates
+our test users.  If we have other types of data that need to be
+populated in the environment, we can write multiple journeys and run
+them as part of the same scenario.  By giving a different ``name`` to
+each kind of data we create, we will get different output files for
+each type of data.
 
 .. note::
 
    The suggested approach of running the data creation journey for a
    specific time with a set number running at once will generate an
-   approximate number of test users.  If precise control of the number
-   of users generated is needed, you should instead use a datapool that hands out each item
-   once, such as ``IterableDataPool`` (see :doc:`datapools`), as input
-   to the creation scenario.  The scenario will then be run once for
-   each item in the data pool, creating a precisely specified number
-   of users.
+   approximate number of test users.  For an exact number of users, use
+   ``IterableDataPool`` as the input to the creation scenario, see
+   :doc:`datapools`.  The scenario then runs once per item.
 
 The next step is to create a data pool for the usernames:
 

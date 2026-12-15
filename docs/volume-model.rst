@@ -2,6 +2,9 @@
 Volume model specification
 ==========================
 
+Most tests only need the DSL below.  If a test ended unexpectedly, read
+:ref:`stopping-a-scenario`.
+
 A mite volume model should be a callable accepting two arguments, the
 start and end times (in seconds).  It should return an integer,
 indicating the number of journeys to have running during this
@@ -53,10 +56,10 @@ Stopping a scenario
 -------------------
 
 A scenario stops getting new journeys when its volume model or its
-datapool says it is finished.  The test ends when no scenario is left and
-no runner is still active, as checked by the controller's
-``should_stop``.  Seeing ``Removed scenario`` in the log is normal and
-does not cancel journeys that are running.
+datapool says it is finished.  The test ends when every scenario has
+finished and every running journey has returned.  Seeing
+``Removed scenario`` in the log is normal and does not cancel journeys
+that are running.
 
 How a scenario ends
 ~~~~~~~~~~~~~~~~~~~
@@ -83,13 +86,13 @@ How a scenario ends
        ``mite journey run`` uses it.  See :ref:`oneshot-vm`.
 
 A scenario is removed for one of two causes, ``StopVolumeModel`` or
-``DataPoolExhausted``, and ``oneshot_vm`` is a helper that ends a
-scenario by raising ``StopVolumeModel``.
+``DataPoolExhausted``.  ``oneshot_vm`` ends a scenario by raising
+``StopVolumeModel``.
 
 Reading the log
 ~~~~~~~~~~~~~~~
 
-The controller logs these lines from ``mite/scenario.py``.
+Mite logs these lines at INFO level.
 
 .. list-table::
    :header-rows: 1
@@ -101,31 +104,26 @@ The controller logs these lines from ``mite/scenario.py``.
      - The volume model has finished. Mite will start no more journeys
        for scenario N.
    * - ``All scenarios have been removed from scenario tracker``
-     - No scenario is left that can start new journeys, because of the
-       volume model.
+     - The last scenario was removed, after its volume model finished.
    * - ``Removed scenario N because data pool exhausted``
      - The scenario's datapool raised ``DataPoolExhausted``. Mite will
        start no more journeys for scenario N.
    * - ``All scenarios removed from scenario tracker``
-     - No scenario is left that can start new journeys, because of the
-       data pool.
+     - The last scenario was removed, after its datapool ran out.
 
-"Removed" only means that mite will start no more journeys for that
-scenario.  Journeys already running finish.  The two "All scenarios"
-lines mean the same for the last scenario.  They do not mean that the
-test has ended or that journeys have stopped running.
-
-In these lines ``N`` stands for the scenario id, which the log shows as
-a number.  Ids start at 1 in the order of the scenario list, so you may
-see ``Removed scenario 1 because volume model raised StopVolumeModel``.
+"Removed" means Mite starts no more journeys for that scenario.  Running
+journeys finish, and the test is not over yet.  ``N`` is the scenario
+id, starting at 1 in the order of the scenario list, for example
+``Removed scenario 1 because volume model raised StopVolumeModel``.
 
 .. note::
 
    The volume model line appears at the next period boundary after the
-   model finishes.  The controller uses a period of one second by
-   default, so the line can lag by up to one period.  The datapool line
-   appears on the first checkout attempt after the last item was handed
-   out, so the last journeys may still be running when you see it.
+   model finishes.  Mite asks the volume model for a new value every
+   period, one second by default, so the line can lag by up to one
+   period.  The datapool line appears on the first checkout attempt
+   after the last item was handed out, so the last journeys may still
+   be running when you see it.
 
 .. _oneshot-vm:
 
@@ -142,8 +140,7 @@ volume model that runs one journey.
   has passed.
 - With ``stop_scenario=True`` it raises on any call that is not the one
   returning 1, including calls before ``when``.
-- For exactly one journey, combine it with a single-run datapool.  Its
-  docstring says so.
+- For exactly one journey, combine it with a single-run datapool.
 - ``mite journey run`` does this.  It uses
   ``oneshot_vm(stop_scenario=True)`` with the datapool you give it
   wrapped in ``SingleRunDataPoolWrapper``, or no datapool if you give

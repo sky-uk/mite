@@ -1,10 +1,14 @@
 # Pacing journeys
 
+Read this page when a journey finishes too fast and its request rate
+depends on how fast the server responds.
+
 `mite.ensure_fixed_separation` and `mite.ensure_average_separation` pace a
 journey.  Without pacing, a journey whose requests return quickly finishes
 quickly, and the load it generates depends on how fast the system under
 test answers.  Wrapping the work in one of these helpers makes
-each pass take at least a chosen time.
+each pass take at least a chosen time.  A pass is one run through the
+`async with` block.
 
 They are async context managers, often called "decorators" although they
 are not decorators. Use them with `async with`:
@@ -36,16 +40,18 @@ the mean, so a mean of 10 seconds gives targets between 7.5 and 12.5
 seconds. Pass a smaller `plus_minus` to narrow that range. Only this
 helper takes `plus_minus`.
 
-Use `ensure_fixed_separation` when you want a synchronised burst, or when
-each journey runs at a very low rate. The controller starts journeys in
-batches, so journeys that start together stay in step when every pass has
-the same target. That is what you want for a burst. At a low rate the
-separation is long, so the default jitter is a large swing in seconds, and
-with few journeys running nothing averages it out.
+Use `ensure_fixed_separation` when you want a synchronised burst. Also use
+it when each journey runs at a low rate, for example with a separation of
+60 seconds. The controller starts journeys in batches. Journeys that start
+together stay in step when every pass has the same target. That is what
+you want for a burst. At a low rate `ensure_average_separation` would
+add a large swing. With a mean of 60 seconds, its default `plus_minus`
+moves each pass by up to 15 seconds. With few journeys running, nothing
+averages that swing out.
 
 Use `ensure_average_separation` at higher rates. Each journey draws its
-jitter independently, so the jitter averages out in the overall rate and
-spreads the journeys over time instead of letting them move in step.
+jitter independently. The jitter averages out in the overall rate. It
+also spreads the journeys over time instead of letting them move in step.
 
 ```{tip}
 At a low rate, the default `plus_minus` of `ensure_average_separation`
@@ -64,9 +70,10 @@ async def journey(ctx):
 ## What pacing does not do
 
 Pacing applies to one journey instance.  It does not set how many
-journeys run at once. The volume model does that, see {doc}`volume-model`.
-The request rate follows from that number of concurrent journeys, how
-long each journey takes, how many requests each makes, and any pacing.
+journeys run at once. The volume model does that. See {doc}`volume-model`.
+The request rate depends on four things. These are the number of journeys
+running at once, how long each journey takes, how many requests each
+makes, and any pacing.
 
 Journeys generated from a HAR file ({doc}`har`) use
 `ensure_fixed_separation` around each request, and the examples in

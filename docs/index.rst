@@ -42,11 +42,16 @@ for the workflow, coding standards, and how to reach the maintainers.
 .. admonition:: Which page do I need?
    :class: tip
 
-   * If you are new to mite, start with :doc:`tutorial`.
-   * For test data for journeys, read :doc:`datapools`.
-   * For the load shape, or to see why a test stopped, read :doc:`volume-model`.
-   * To space out each journey's work, read :doc:`pacing`.
-   * The pages under Operating and reference are optional on a first read and only needed when deploying or operating a distributed run.
+   * New to Mite? Start with :doc:`tutorial`.
+   * Why did my test stop? Read :ref:`stopping-a-scenario` in
+     :doc:`volume-model`.
+   * Choosing test data? Read :doc:`datapools`.
+   * Pacing a journey? Read :doc:`pacing`.
+   * Passing settings into journeys? Read :doc:`config`.
+   * Recording browser traffic? Read :doc:`har`.
+   * Using Mite as a CI pass/fail check? Read :doc:`benchmark`.
+   * Skip Operating and reference until you deploy or operate a
+     distributed run.
 
 .. toctree::
    :maxdepth: 2
