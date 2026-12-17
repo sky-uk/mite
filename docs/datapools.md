@@ -11,6 +11,7 @@ datapool.
 | Every item is used exactly once, for example to create an exact number of users | `IterableDataPool` |
 | The journey needs data for a single run only | `SingleRunDataPool` |
 | The journey needs no data | `None` |
+| For more complex logics | [Write your own](#writing-your-own) |
 
 ## How a datapool works
 
@@ -18,6 +19,9 @@ A datapool supplies one item of test data each time a journey starts.
 Mite returns the item when the journey finishes. Mite ships four
 datapools in `mite.datapools`, described below, and you can write your
 own.
+
+The core datapools cover the common cases. Any object with a `checkout`
+and a `checkin` method also works. See [Writing your own](#writing-your-own).
 
 The item's `data` must be a tuple. Mite unpacks it into the journey's
 arguments after the context. A journey `async def journey(ctx, a, b)`
@@ -61,6 +65,54 @@ resulting log lines look like.
 `S3IterableDataPool` and `S3RecyclableIterableDataPool`. The maintainers
 do not actively support them.
 
+## Common examples
+
+### A list of strings that Mite reuses
+
+Each item must be a tuple. Mite unpacks the tuple into the journey's
+arguments, so you wrap each string as `(name,)`.
+
+```python
+from mite.datapools import RecyclableIterableDataPool
+
+datapool = RecyclableIterableDataPool([(f"EXAMPLE_{i}",) for i in range(1000)])
+```
+
+This pool holds 1000 items, `EXAMPLE_0` to `EXAMPLE_999`. The matching
+journey signature is:
+
+```python
+async def journey(ctx, name):
+```
+
+If you leave out the tuple and use the bare string `"EXAMPLE_0"`, Mite
+unpacks it into single characters. The journey then fails with a
+`TypeError` because it receives too many arguments.
+
+### A file with one item per line
+
+```python
+from mite.datapools import iterable_datapool
+
+@iterable_datapool
+def lines_datapool():
+    with open("lines.txt") as handle:
+        for line in handle:
+            if line.strip():
+                yield (line.strip(),)
+```
+
+This skips blank lines. The matching journey signature is:
+
+```python
+async def journey(ctx, line):
+```
+
+Mite uses each line once. When the file ends, the datapool raises
+`DataPoolExhausted` and the scenario ends. See {ref}`stopping-a-scenario`.
+A relative path such as `lines.txt` is relative to the directory where you
+run `mite`.
+
 (constructing-datapools)=
 ## Constructing datapools
 
@@ -89,11 +141,50 @@ scenario the same way as a directly constructed pool, and
 
 ## Writing your own
 
-A datapool is any object with two async methods:
+A datapool is any object with two async methods. Mite calls them like this:
 
-- `checkout(config)` returns a `DataPoolItem(id, data)`, with `data` a
-  tuple. When there is nothing left to hand out, it raises
-  `DataPoolExhausted`, imported from `mite.datapools`. This ends the
-  scenario.
-- `checkin(id)` is called with the item's `id` when the journey that used
-  it has finished. Mite skips it if the scenario has been removed by then.
+| Method | Mite calls it with | Returns | Raises |
+| --- | --- | --- | --- |
+| `async checkout(config)` | the keyword `config=` | `DataPoolItem(id, data)` | `DataPoolExhausted` when the pool will never have data again |
+| `async checkin(item_id)` | the item's `id`, as a positional argument | nothing | |
+
+- `data` must be a tuple. See [How a datapool works](#how-a-datapool-works).
+- The `checkout` parameter must be named `config`, because Mite passes it
+  by keyword.
+- Import `DataPoolItem` and `DataPoolExhausted` from `mite.datapools`.
+- `DataPoolExhausted` ends the scenario. It is a `BaseException`, so an
+  `except Exception` in your pool does not catch it.
+- Mite calls `checkin` when the journey that used the item has finished.
+  Mite skips it if the scenario has been removed by then.
+
+This skeleton shows where each part goes:
+
+```python
+from mite.datapools import DataPoolExhausted, DataPoolItem
+
+
+class MyDataPool:
+    async def checkout(self, config):
+        """Return a DataPoolItem(id, data), where data is a tuple."""
+        # Return DataPoolItem(...) while you have data.
+        # Raise DataPoolExhausted() when you will never have data again.
+        raise NotImplementedError
+
+    async def checkin(self, item_id):
+        """Take back the item with this id. Return nothing."""
+        raise NotImplementedError
+```
+
+`DBIterableDataPool` follows the same two-method contract, so you can read
+its source as an example. {doc}`plugins/db_datapool` describes it.
+
+### Testing your datapool
+
+Call `checkout` directly to see what your pool returns:
+
+```python
+import asyncio
+
+pool = MyDataPool()
+print(asyncio.run(pool.checkout(config={})))
+```
