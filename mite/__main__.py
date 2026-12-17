@@ -41,8 +41,7 @@ COMMANDS = {
     "stats": ("mite.cli.stats:main", "Aggregate messages into stats"),
     "exporter": ("mite.cli.exporter:main", "Send stats to their outputs: Prometheus, or plugins' such as InfluxDB"),
     "receiver": ("mite.cli.receiver:main", "Pass messages to a processor: the collector (to files) by default, or your own"),
-    "cat": ("mite.cli.cat:main", "Print a msgpack message file as JSON"),
-    "uncat": ("mite.cli.cat:uncat_main", "Turn JSON messages back into msgpack"),
+    "cat": ("mite.cli.cat:main", "Print a msgpack message file as JSON, or --repack JSON as msgpack"),
 }
 COMMANDS_ENTRY_POINT_GROUP = "mite_commands"
 

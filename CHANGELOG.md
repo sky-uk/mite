@@ -420,6 +420,10 @@ Fewer options, each doing more, and help for each command.
   (`mite_journey_error_total`).
 - **`--memory-tracing` becomes `MITE_MEMORY_TRACING=SECONDS`**, the
   interval between memory reports (it was fixed at 60 seconds).
+- **`mite uncat` becomes `mite cat --repack`**: one command for message
+  files, both ways. `mite cat` takes an optional file (standard input
+  without one) in either direction. A line that isn't JSON is reported by
+  number.
 - **Options belong to commands.** Each command accepts only its own
   options, plus the global `--log-level`, `--exclude-working-directory` and
   `--message-backend`, which can go before or after the command name. For
@@ -490,6 +494,7 @@ Fewer options, each doing more, and help for each command.
 | test commands' `--out-socket` / `--message-socket` | remove it |
 | `--journey-logging` | remove it; see `mite_journey_error_total` |
 | `--memory-tracing` | `MITE_MEMORY_TRACING=60` |
+| `mite uncat < messages.json` | `mite cat --repack < messages.json` (or `mite cat --repack messages.json`) |
 | `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
 | `from mite.collector import Collector` | `from mite.processors.collector import Collector` |
 | `from mite.recorder import Recorder` | `from mite_recorder import Recorder` |
