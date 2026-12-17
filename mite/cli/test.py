@@ -13,7 +13,7 @@ from mite.logoutput import DebugMessageOutput, MsgOutput, RequestStatsOutput
 
 from .. import benchmark
 from ..controller import Controller
-from ..processors import add_processor, close_processors, load_processor
+from ..processors import ProcessorError, add_processor, close_processors, make_processor, processor_factory
 from ..stats import Aggregator
 from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
@@ -43,6 +43,8 @@ Test options:
                                    mite runner --help)
     --processor=PROCESSOR          Also pass every message to this processor; repeatable, as a test is one
                                    process (distributed, each processor runs in its own mite receiver).
+                                   A subclass of mite.logoutput:RequestStatsOutput replaces the benchmark's
+                                   stats, e.g. to adjust response times (see docs/benchmark.rst).
                                    A class or factory (module:attribute), optionally called with literal
                                    arguments, e.g. 'mite.processors.collector:Collector("logs")'.
                                    See mite receiver --help
@@ -174,17 +176,48 @@ class DirectReciever:
             raw_listener(packed_msg)
 
 
+def _from_processor_options(opts):
+    """The processors --processor names, and the RequestStatsOutput
+    subclass among them, if there is one, which the benchmark uses in place
+    of the built-in. It's given the same settings as the built-in."""
+    settings = {"benchmark": opts["--benchmark"], "hide_constant_logs": opts["--hide-constant-logs"]}
+    processors, request_stats = [], []
+    for text in opts["--processor"]:
+        factory, args, kwargs = processor_factory(text)
+        if isinstance(factory, type) and issubclass(factory, RequestStatsOutput):
+            processor = make_processor(text, factory, args, {**settings, **kwargs})
+            request_stats.append((text, processor))
+        else:
+            processor = make_processor(text, factory, args, kwargs)
+            if isinstance(processor, RequestStatsOutput):
+                raise ProcessorError(
+                    f"--processor {text!r}: name the RequestStatsOutput subclass itself, not a factory "
+                    "returning one, so mite can give it --benchmark and --hide-constant-logs"
+                )
+        processors.append(processor)
+    if len(request_stats) > 1:
+        names = ", ".join(text for text, _ in request_stats)
+        raise ProcessorError(
+            f"--processor: only one RequestStatsOutput subclass can replace the benchmark's stats; got {names}"
+        )
+    return processors, (request_stats[0][1] if request_stats else None)
+
+
 def _setup_processors(receiver, opts):
     """Connect the built-in processors, then those from --processor, and the
-    stats outputs; return the benchmark's stats and everything to close."""
-    request_stats = RequestStatsOutput(
+    stats outputs; return the benchmark's stats and everything to close.
+
+    A --processor that's a RequestStatsOutput subclass replaces the built-in
+    RequestStatsOutput, e.g. to adjust the response times it counts."""
+    extra, replacement = _from_processor_options(opts)
+    request_stats = replacement or RequestStatsOutput(
         benchmark=opts["--benchmark"], hide_constant_logs=opts["--hide-constant-logs"]
     )
     processors = [
         DebugMessageOutput(),
-        request_stats,
+        *([] if replacement else [request_stats]),
         MsgOutput(),
-        *(load_processor(text) for text in opts["--processor"]),
+        *extra,
     ]
     for processor in processors:
         add_processor(receiver, processor)

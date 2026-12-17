@@ -176,23 +176,28 @@ times differently in any other way, subclass
                return None
            return max(total_time - message.get("injected_delay", 0), 0)
 
-Then use it in place of ``RequestStatsOutput`` in ``--message-processors``:
+Then give it to the test with ``--processor``, where it replaces the
+built-in ``RequestStatsOutput``:
 
 .. code-block:: sh
 
    mite scenario test my_tests.scenarios:benchmark_scenario --benchmark='{"p90": 400}' \
-       --message-processors=my_tests.benchmark:LessInjectedDelay,mite.logoutput:MsgOutput
+       --processor=my_tests.benchmark:LessInjectedDelay
 
 - ``response_time(message)`` is called for each request message (see
   `What counts as a request`_) and returns the seconds to count, or ``None``
   not to count the request at all.  The default returns its ``total_time``.
 - Don't change ``message``: every processor is given the same one.  Return
   the adjusted time instead.
-- The report, the thresholds and the console output all use it, for the
-  ``*`` row and each transaction.
-- ``--message-processors`` must include exactly one ``RequestStatsOutput``
-  or subclass; the test exits before starting if there's none or more than
-  one.
+- The report, the limits and the console output all use it, for the
+  ``*`` row and each transaction.  It still counts every protocol's
+  requests, as the built-in does.
+- mite creates it as it would the built-in, with ``--benchmark`` and
+  ``--hide-constant-logs``, so name the class itself, not a function that
+  returns one.  Arguments you give it (``--processor='...:LessInjectedDelay(period=5)'``)
+  are added to those.
+- Only one ``--processor`` can be a ``RequestStatsOutput`` subclass; the test
+  exits before starting if there's more than one.
 - The stats outputs (``--stats-output``, Prometheus and InfluxDB) aren't
   affected; to adjust those, a plugin registers stats of its own (see
   :doc:`stats`).

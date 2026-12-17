@@ -326,6 +326,9 @@ Fewer options, each doing more, and help for each command.
   `--report` and the `--*-threshold` options are now `--benchmark`; spec
   dicts use `"p90"`-style keys and `"errors"` instead of integer keys and
   `"max_errors_threshold"`.
+- feature/benchmark-extension-4.0: a `RequestStatsOutput` subclass that
+  adjusts response times is given with `--processor`, where it replaces
+  the built-in, rather than in `--message-processors`.
 - feature/stats-pipeline-4.0: `--message-processors` (and its
   `mite_finagle.logoutput:FinagleStatsOutput` and `RequestStatsOutput`
   entries) is replaced by `--processor`, which adds to the test commands'
@@ -381,6 +384,11 @@ Fewer options, each doing more, and help for each command.
   - **The test commands take `--processor`**, adding to the processors
     they always use (the benchmark's stats and message logging). It
     replaces `--message-processors`.
+  - **A `--processor` that's a `RequestStatsOutput` subclass replaces the
+    built-in** benchmark stats, created with the same `--benchmark` and
+    `--hide-constant-logs` settings; e.g. one overriding `response_time`
+    (see "Adjusting response times" in `docs/benchmark.rst`). Only one may
+    be given, and it must be named as the class, not a factory.
   - **Test commands no longer collect or record by default.** They wrote
     every message to `collector_data/`, and kept created test data in
     `recorder_data/`; add the processors to do either.
@@ -501,6 +509,7 @@ Fewer options, each doing more, and help for each command.
 | `--memory-tracing` | `MITE_MEMORY_TRACING=60` |
 | `mite uncat < messages.json` | `mite cat --repack < messages.json` (or `mite cat --repack messages.json`) |
 | `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
+| `--message-processors=my.module:AdjustedStatsOutput,mite.logoutput:MsgOutput` | `--processor=my.module:AdjustedStatsOutput` |
 | `from mite.collector import Collector` | `from mite.processors.collector import Collector` |
 | `from mite.recorder import Recorder` | `from mite_recorder import Recorder` |
 | `from mite.stats_outputs.influxdb import ...` | `from mite_influxdb.output import ...` |

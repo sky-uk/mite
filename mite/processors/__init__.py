@@ -61,13 +61,19 @@ def parse_processor(text):
     return spec, args, kwargs
 
 
-def load_processor(text):
-    """The processor that `text` names and configures."""
+def processor_factory(text):
+    """(factory, args, kwargs): the class or factory `text` names, and the
+    arguments to call it with."""
     spec, args, kwargs = parse_processor(text)
     try:
         factory = spec_import(spec)
     except (ImportError, AttributeError) as e:
         raise ProcessorError(f"--processor {text!r}: can't import {spec}: {e}") from None
+    return factory, args, kwargs
+
+
+def make_processor(text, factory, args, kwargs):
+    """Call `factory` and check the result is a processor."""
     try:
         processor = factory(*args, **kwargs)
     except TypeError as e:
@@ -75,6 +81,11 @@ def load_processor(text):
     if not (callable(getattr(processor, "process_message", None)) or callable(getattr(processor, "process_raw_message", None))):
         raise ProcessorError(f"--processor {text!r}: it has neither a process_message nor a process_raw_message method")
     return processor
+
+
+def load_processor(text):
+    """The processor that `text` names and configures."""
+    return make_processor(text, *processor_factory(text))
 
 
 def add_processor(receiver, processor):

@@ -204,3 +204,48 @@ class TestAdjustingResponseTimes:
         output.process_message(_http(5))
         output.process_message(_http(0.2))
         assert output._req_total == 1
+
+
+def _less_injected_delay_factory():
+    return _LessInjectedDelay()
+
+
+class TestReplacingTheBenchmarkStats:
+    """A --processor that's a RequestStatsOutput subclass replaces the
+    built-in one in the test commands."""
+
+    def _setup(self, *processors, benchmark='{"p90": 100}'):
+        from mite.cli.test import DirectReciever, _setup_processors
+
+        opts = {"--benchmark": benchmark, "--hide-constant-logs": True, "--processor": list(processors), "--stats-output": []}
+        return _setup_processors(DirectReciever(), opts)
+
+    def test_built_in_without_one(self):
+        request_stats, processors = self._setup()
+        assert type(request_stats) is RequestStatsOutput
+        assert [p for p in processors if isinstance(p, RequestStatsOutput)] == [request_stats]
+
+    def test_subclass_replaces_the_built_in_with_the_same_settings(self):
+        request_stats, processors = self._setup("test_benchmark_stats:_LessInjectedDelay")
+        assert type(request_stats) is _LessInjectedDelay
+        assert [p for p in processors if isinstance(p, RequestStatsOutput)] == [request_stats]
+        # given --benchmark and --hide-constant-logs, as the built-in would be
+        assert request_stats.benchmark["*"].limits["p90"] == 100
+        assert request_stats._hide_constant_logs is True
+
+    def test_its_own_arguments_win(self):
+        request_stats, _ = self._setup("test_benchmark_stats:_LessInjectedDelay(period=5, hide_constant_logs=False)")
+        assert request_stats._period == 5
+        assert request_stats._hide_constant_logs is False
+
+    def test_only_one(self):
+        from mite.processors import ProcessorError
+
+        with pytest.raises(ProcessorError, match="only one RequestStatsOutput subclass"):
+            self._setup("test_benchmark_stats:_LessInjectedDelay", "mite.logoutput:RequestStatsOutput")
+
+    def test_a_factory_returning_one_is_an_error(self):
+        from mite.processors import ProcessorError
+
+        with pytest.raises(ProcessorError, match="name the RequestStatsOutput subclass itself"):
+            self._setup("test_benchmark_stats:_less_injected_delay_factory")
