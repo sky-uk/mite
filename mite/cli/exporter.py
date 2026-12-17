@@ -8,7 +8,7 @@ Options:
     --in-socket=SOCKET         Socket mite stats sends stats to; binds [default: tcp://127.0.0.1:14305]
     --stats-output=URL         Where to send the stats; repeatable. prometheus://HOST:PORT serves them for
                                Prometheus to scrape; influxdb1://, influxdb2:// and influxdb3:// write to InfluxDB
-                               (see docs/influxdb.md)
+                               (with mite[influxdb]; see docs/plugins/influxdb.md)
 
 Examples:
     # serve the stats for Prometheus on port 9301

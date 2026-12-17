@@ -13,7 +13,7 @@ Most are for debugging, or are secrets that shouldn't be on a command line.
 | `PYTHONBREAKPOINT`, `PYTHONPOSTMORTEM` | `--debugging` | Choose the debugger `--debugging` drops into. See {doc}`tutorial`. |
 | `MITE_LOGGING_URL` | `mite controller` | The default for `--logging-webhook`. |
 | `MITE_DEBUG_MESSAGES_TO_DUMP`, `MITE_DEBUG_MESSAGES_TO_DUMP_FILE` | `mite duplicator` | How many messages to print when the duplicator gets SIGUSR1. See `mite duplicator --help`. |
-| `INFLUXDB_TOKEN`, `INFLUXDB_USERNAME`, `INFLUXDB_PASSWORD` | InfluxDB stats outputs | Credentials, unless the URL names other variables. See {doc}`influxdb`. |
+| `INFLUXDB_TOKEN`, `INFLUXDB_USERNAME`, `INFLUXDB_PASSWORD` | InfluxDB stats outputs | Credentials, unless the URL names other variables. See {doc}`plugins/influxdb`. |
 | `MITE_HTTP_HISTOGRAM_BUCKETS`, `MITE_HTTP_SIZE_HISTOGRAM_BUCKETS` | `mite_http` stats | Histogram bucket bounds, in seconds and bytes. See {doc}`plugins/http`. |
 | `MITE_FINAGLE_HISTOGRAM_BUCKETS` | `mite_finagle` stats | Histogram bucket bounds, in seconds. |
 

@@ -39,9 +39,8 @@ COMMANDS = {
     "runner": ("mite.cli.runner:main", "Run journeys for a controller"),
     "duplicator": ("mite.cli.duplicator:main", "Copy runners' messages to stats and receivers"),
     "stats": ("mite.cli.stats:main", "Aggregate messages into stats"),
-    "exporter": ("mite.cli.exporter:main", "Send stats to Prometheus or InfluxDB"),
-    "receiver": ("mite.cli.receiver:main", "Pass messages to processors: keep them, keep created test data, or your own"),
-    "influxdb": ("mite.cli.influxdb:main", "Create mite's measurements in InfluxDB (influxdb init)"),
+    "exporter": ("mite.cli.exporter:main", "Send stats to their outputs: Prometheus, or plugins' such as InfluxDB"),
+    "receiver": ("mite.cli.receiver:main", "Pass messages to a processor: the collector (to files) by default, or your own"),
     "cat": ("mite.cli.cat:main", "Print a msgpack message file as JSON"),
     "uncat": ("mite.cli.cat:uncat_main", "Turn JSON messages back into msgpack"),
 }

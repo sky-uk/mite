@@ -4,6 +4,12 @@ Mite can write live test metrics (counters, gauges, histograms) to InfluxDB
 v1, v2, or v3, either as part of an in-process test run or as a standalone
 exporter process consuming stats from the message bus.
 
+This is the `mite_influxdb` plugin, which ships with mite and needs its extra:
+`pip install 'mite[influxdb]'`. It provides the `influxdb1://`, `influxdb2://`
+and `influxdb3://` stats outputs and the `mite influxdb init` command. Without
+the extra, those outputs and the command say they aren't available on this
+host.
+
 It converts the internal stats model (`Counter`, `Gauge`, `Histogram` — see
 [mite/stats.py](https://github.com/sky-uk/mite/blob/master/mite/stats.py)) into
 InfluxDB line-protocol points and writes them to one or more InfluxDB instances.
@@ -85,7 +91,7 @@ every registered `mite_stats` entry point stat (or only those named in
 `[project.entry-points.mite_stats]`) to each one, so
 dashboards and alerts have a baseline series to chart against before the first
 real test data point arrives (see
-[mite/cli/influxdb.py](https://github.com/sky-uk/mite/blob/master/mite/cli/influxdb.py)).
+[mite_influxdb/cli.py](https://github.com/sky-uk/mite/blob/master/mite_influxdb/cli.py)).
 
 ### Testing
 
@@ -117,7 +123,7 @@ digraph influxdb_architecture {
         J -> S [label="raw messages"];
     }
 
-    IM [label="InfluxMetrics\nmite/stats_outputs/influxdb.py"];
+    IM [label="InfluxMetrics\nmite_influxdb/output.py"];
     W  [label="InfluxdbWriter"];
     B  [label="influxdb_backend(url)", shape=diamond];
     B1 [label="_InfluxDBClientBackend"];
@@ -140,7 +146,7 @@ digraph influxdb_architecture {
 
 Files:
 
-- [mite/stats_outputs/influxdb.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/influxdb.py)
+- [mite_influxdb/output.py](https://github.com/sky-uk/mite/blob/master/mite_influxdb/output.py)
   — point conversion, writer and backend adapters
 - [mite/stats_outputs/cumulative.py](https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/cumulative.py)
   — cumulative values of the aggregator's dumps, shared with the Prometheus output

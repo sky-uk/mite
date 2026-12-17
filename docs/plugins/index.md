@@ -20,6 +20,7 @@ amqp
 websocket
 browser
 recorder
+influxdb
 selenium
 httpperf
 ```

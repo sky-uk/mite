@@ -8,10 +8,22 @@ from typing import cast
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 
-from .cumulative import CumulativeCounter, CumulativeGauge, CumulativeHistogram, CumulativeStats
+from influxdb_client.client.influxdb_client import InfluxDBClient
+from influxdb_client.client.write.point import Point as ClientPoint
+from influxdb_client.client.write_api import SYNCHRONOUS
+from influxdb_client.domain.write_precision import WritePrecision
+from influxdb_client_3 import InfluxDBClient3
+from influxdb_client_3 import Point as Client3Point
+
+from mite.exceptions import MiteError
+from mite.stats_outputs.cumulative import CumulativeCounter, CumulativeGauge, CumulativeHistogram, CumulativeStats
 
 
 logger = logging.getLogger(__name__)
+
+
+class InfluxConfigError(MiteError):
+    pass
 
 
 @dataclass
@@ -31,8 +43,6 @@ class _InfluxBackend(ABC):
 
 
 def _client_points(point_type, points):
-    from influxdb_client.domain.write_precision import WritePrecision
-
     client_points = []
     for point in points:
         client_point = point_type(point.measurement)
@@ -49,19 +59,13 @@ class _InfluxDBClientBackend(_InfluxBackend):
     """InfluxDB 2, and InfluxDB 1.8+ through its v2 compatibility API."""
 
     def __init__(self, *, url, token, org, bucket):
-        from influxdb_client.client.influxdb_client import InfluxDBClient
-        from influxdb_client.client.write.point import Point
-        from influxdb_client.client.write_api import SYNCHRONOUS
-
         self._bucket = bucket
         self._org = org
-        self._point_type = Point
+        self._point_type = ClientPoint
         self._client = InfluxDBClient(url=url, token=token, org=org)
         self._write_api = self._client.write_api(write_options=SYNCHRONOUS)
 
     def write_points(self, points: list[InfluxPoint]) -> None:
-        from influxdb_client.domain.write_precision import WritePrecision
-
         self._write_api.write(
             bucket=self._bucket,
             org=self._org,
@@ -75,9 +79,7 @@ class _InfluxDBClientBackend(_InfluxBackend):
 
 class _InfluxDBClient3Backend(_InfluxBackend):
     def __init__(self, *, url, token, database):
-        from influxdb_client_3 import InfluxDBClient3, Point
-
-        self._point_type = Point
+        self._point_type = Client3Point
         self._client = InfluxDBClient3(host=url, token=token, database=database)
 
     def write_points(self, points: list[InfluxPoint]) -> None:

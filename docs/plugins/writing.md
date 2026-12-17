@@ -190,7 +190,7 @@ def statsd_output(url: OutputURL, opts):
 `url.check`, `url.flag` and `url.error` raise errors that `mite` reports as
 one line. Read credentials from environment variables named by URL
 parameters, never from the URL itself. See {doc}`../components` and
-{doc}`../influxdb` for the dump format and a full example.
+{doc}`influxdb` for the dump format and a full example.
 
 ## Commands
 
