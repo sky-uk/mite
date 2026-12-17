@@ -34,7 +34,7 @@ def run_test(scenario):
             (
                 "mite",
                 "controller",
-                "--spawn-rate=1000000",
+                "--tuning=spawn_rate=1000000",
                 # "--log-level=DEBUG",
                 scenario,
             )
