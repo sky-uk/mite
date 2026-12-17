@@ -6,7 +6,7 @@ Usage:
     mite influxdb init [options] URL...
 
 Arguments:
-    URL  An InfluxDB stats output URL, as given to --stats-output (see docs/influxdb.md)
+    URL  An InfluxDB stats output URL, as given to --stats-output (see docs/plugins/influxdb.md)
 
 Options:
     --stats-processors=NAMES  The plugins whose stats to create, comma separated, as for mite stats
@@ -17,22 +17,18 @@ Examples:
 
 import logging
 from time import time_ns
-from mite.exceptions import InfluxConfigError
+
+from mite.cli.command import command
+from mite.cli.common import stats_processors
 from mite.stats import load_stats_entry_points
 from mite.stats_outputs import OutputURL
 
-from .command import command
-from .common import stats_processors
+from .output import InfluxConfigError, InfluxdbWriter, influxdb_backend, influxdb_init_points
 
 logger = logging.getLogger(__name__)
 
 
 def influxdb_init(opts):
-    # Deferred, a module-level import here
-    # would make every mite process pay the import
-    # cost just to register this one subcommand.
-    from mite.stats_outputs.influxdb import InfluxdbWriter, influxdb_backend, influxdb_init_points
-
     all_stats = load_stats_entry_points(include=stats_processors(opts))
     # An empty dump per stat gives each one's type and labels, so the points
     # use the same schema as real data (including custom stat types)

@@ -264,7 +264,7 @@ OPT_IN_STATS_ENTRY_POINT_GROUP = "mite_stats_opt_in"
 def load_stats_entry_points(include=None):
     """Load the Stat definitions from every registered mite_stats entry
     point, or only those named in include. Shared by mite.stats.Aggregator and
-    mite.cli.influxdb.influxdb_init so the two don't drift in how they
+    mite_influxdb's influxdb init so the two don't drift in how they
     handle a failing source.
 
     Processors registered in the mite_stats_opt_in group are only loaded when

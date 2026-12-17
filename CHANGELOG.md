@@ -397,6 +397,16 @@ Fewer options, each doing more, and help for each command.
     import Recorder`, and `mite_recorder.message_types` names
     `DATA_CREATED` and `PURGE_DATA`.
   See `docs/plugins/recorder.md`.
+- **InfluxDB becomes the `mite_influxdb` plugin**, like the other
+  integrations that need an extra (`mite[influxdb]`). It provides the
+  `influxdb1://`, `influxdb2://` and `influxdb3://` stats outputs, used as
+  before, and the `mite influxdb init` command, which `mite --help` now
+  lists under the commands plugins add. Without the extra, both say they
+  aren't available on this host, in one line, rather than failing with a
+  traceback when the first point is written. `mite.stats_outputs.influxdb`
+  moves to `mite_influxdb.output`, `mite.cli.influxdb` to
+  `mite_influxdb.cli`, and `mite.exceptions.InfluxConfigError` to
+  `mite_influxdb.output`. See `docs/plugins/influxdb.md`.
   - `RequestStatsOutput`, `GenericStatsOutput` (and `FinagleStatsOutput`),
     `MsgOutput` and `DebugMessageOutput` take keyword arguments rather
     than the options dict, e.g.
@@ -483,6 +493,8 @@ Fewer options, each doing more, and help for each command.
 | `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
 | `from mite.collector import Collector` | `from mite.processors.collector import Collector` |
 | `from mite.recorder import Recorder` | `from mite_recorder import Recorder` |
+| `from mite.stats_outputs.influxdb import ...` | `from mite_influxdb.output import ...` |
+| `from mite.exceptions import InfluxConfigError` | `from mite_influxdb.output import InfluxConfigError` |
 
 ## [2.12.0] - 2026-10-27
 

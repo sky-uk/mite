@@ -211,7 +211,8 @@ repeat it for several outputs:
   :ref:`prometheus <prometheus-doc>` time series database to scrape
   (default ``127.0.0.1:9301``).
 * ``influxdb1://``, ``influxdb2://`` and ``influxdb3://`` push the stats to
-  InfluxDB; give one URL per server. See :doc:`influxdb`.
+  InfluxDB; give one URL per server.  They come from the ``mite_influxdb``
+  plugin, which needs ``mite[influxdb]``; see :doc:`plugins/influxdb`.
 
 .. code-block:: sh
 

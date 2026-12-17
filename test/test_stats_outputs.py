@@ -4,7 +4,7 @@ import pytest
 
 from mite.stats import Aggregator
 from mite.stats_outputs import OutputURL, StatsOutputError, load_stats_outputs
-from mite.stats_outputs import influxdb
+from mite_influxdb import output as influxdb
 from mite.stats_outputs.prometheus import prometheus_output
 
 

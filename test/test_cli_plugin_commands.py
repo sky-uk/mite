@@ -77,7 +77,7 @@ def test_global_options_before_a_core_command_are_passed_after_it():
 
 def test_core_command_exit_status():
     with mock.patch.object(cli, "spec_import", return_value=mock.Mock(return_value=1)):
-        assert _run(["influxdb", "init", "influxdb3://h/db"]) == 1
+        assert _run(["stats"]) == 1
 
 
 def test_core_command_parses_global_options_anywhere():
@@ -165,3 +165,21 @@ def test_bad_tuning_is_a_one_line_error(value, message):
             runner.main(["runner", f"--tuning={value}"])
     assert exit_.value.code == f"mite: --tuning: {message}"
     transport.assert_not_called()
+
+
+def test_mite_influxdb_registers_its_command_and_outputs():
+    import importlib.metadata
+
+    commands = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_commands")}
+    outputs = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_stats_outputs")}
+    assert commands["influxdb"] == "mite_influxdb.cli:main"
+    assert "influxdb" not in cli.COMMANDS
+    for scheme in ("influxdb1", "influxdb2", "influxdb3"):
+        assert outputs[scheme] == "mite_influxdb.output:influxdb_output"
+
+
+def test_influxdb_without_its_extra_is_a_one_line_error():
+    entry_point = _EntryPoint("influxdb", raises=ModuleNotFoundError("No module named 'influxdb_client'"))
+    with _commands(entry_point), mock.patch.object(cli, "setup_logging"):
+        code = _run(["influxdb", "init", "influxdb3://h/db"])
+    assert code == "mite: the influxdb command is not available on this host: No module named 'influxdb_client'"

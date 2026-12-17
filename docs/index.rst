@@ -54,7 +54,6 @@ for the workflow, coding standards, and how to reach the maintainers.
    design-deployment
    prometheus
    stats
-   influxdb
    otel
    plugins/index
 

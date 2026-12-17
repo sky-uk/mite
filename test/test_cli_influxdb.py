@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mite.cli.influxdb import influxdb_init
+from mite_influxdb.cli import influxdb_init
 from mite.stats import Counter, Gauge, extractor
 
 
@@ -15,8 +15,8 @@ def test_influxdb_init_success():
     """Smoke test for point construction and the writer success path.
     load_stats_entry_points() is patched out (covered in test_stats.py), and
     the point fields are covered in test_influxdb_exporter.py;
-    InfluxdbWriter is patched at its source module because influxdb_init
-    imports it function-locally.
+    InfluxdbWriter and influxdb_backend are patched where influxdb_init
+    looks them up, in mite_influxdb.cli.
     """
     fake_stat = _patched_stat("Counter")
 
@@ -26,10 +26,10 @@ def test_influxdb_init_success():
     writer_instance.write_points.return_value = future
 
     with patch(
-        "mite.cli.influxdb.load_stats_entry_points", return_value=[fake_stat]
+        "mite_influxdb.cli.load_stats_entry_points", return_value=[fake_stat]
     ), patch(
-        "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
-    ) as writer_cls, patch("mite.stats_outputs.influxdb.influxdb_backend") as backend:
+        "mite_influxdb.cli.InfluxdbWriter", return_value=writer_instance
+    ) as writer_cls, patch("mite_influxdb.cli.influxdb_backend") as backend:
         exit_code = influxdb_init({"URL": ["influxdb3://h/db"]})
 
     assert exit_code == 0
@@ -50,9 +50,9 @@ def test_influxdb_init_busy_writer_sets_exit_code():
     writer_instance.write_points.return_value = None
 
     with patch(
-        "mite.cli.influxdb.load_stats_entry_points", return_value=[fake_stat]
-    ), patch("mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance), patch(
-        "mite.stats_outputs.influxdb.influxdb_backend"
+        "mite_influxdb.cli.load_stats_entry_points", return_value=[fake_stat]
+    ), patch("mite_influxdb.cli.InfluxdbWriter", return_value=writer_instance), patch(
+        "mite_influxdb.cli.influxdb_backend"
     ):
         exit_code = influxdb_init({"URL": ["influxdb3://h/db"]})
 
@@ -68,11 +68,11 @@ def test_influxdb_init_writes_to_each_url():
     urls = ["influxdb1://a:8086/db", "influxdb3://b:8181/db"]
 
     with patch(
-        "mite.cli.influxdb.load_stats_entry_points",
+        "mite_influxdb.cli.load_stats_entry_points",
         return_value=[_patched_stat("Counter")],
     ), patch(
-        "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
-    ), patch("mite.stats_outputs.influxdb.influxdb_backend") as backend:
+        "mite_influxdb.cli.InfluxdbWriter", return_value=writer_instance
+    ), patch("mite_influxdb.cli.influxdb_backend") as backend:
         exit_code = influxdb_init({"URL": urls})
 
     assert exit_code == 0
@@ -96,9 +96,9 @@ def test_influxdb_init_includes_custom_stat_types():
     writer_instance.write_points.return_value = future
     stat = MaxGauge("mite_peak", lambda msg: True, extractor(["test"]))
 
-    with patch("mite.cli.influxdb.load_stats_entry_points", return_value=[stat]), patch(
-        "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
-    ), patch("mite.stats_outputs.influxdb.influxdb_backend"):
+    with patch("mite_influxdb.cli.load_stats_entry_points", return_value=[stat]), patch(
+        "mite_influxdb.cli.InfluxdbWriter", return_value=writer_instance
+    ), patch("mite_influxdb.cli.influxdb_backend"):
         assert influxdb_init({"URL": ["influxdb3://h/db"]}) == 0
 
     (point,) = writer_instance.write_points.call_args[0][0]
@@ -116,9 +116,9 @@ def test_influxdb_init_only_the_named_processors():
         "URL": ["influxdb3://h/db"],
         "--stats-processors": "mite,mite_http",
     }
-    with patch("mite.cli.influxdb.load_stats_entry_points", return_value=[]) as load, patch(
-        "mite.stats_outputs.influxdb.InfluxdbWriter", return_value=writer_instance
-    ), patch("mite.stats_outputs.influxdb.influxdb_backend"):
+    with patch("mite_influxdb.cli.load_stats_entry_points", return_value=[]) as load, patch(
+        "mite_influxdb.cli.InfluxdbWriter", return_value=writer_instance
+    ), patch("mite_influxdb.cli.influxdb_backend"):
         assert influxdb_init(opts) == 0
     load.assert_called_once_with(include=["mite", "mite_http"])
 

@@ -123,11 +123,12 @@ mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
 [project.entry-points.mite_commands]
 har = "mite_browser.har_to_mite:main"
 recorder = "mite_recorder.cli:main"
+influxdb = "mite_influxdb.cli:main"
 
 [project.entry-points.mite_stats_outputs]
-influxdb1 = "mite.stats_outputs.influxdb:influxdb_output"
-influxdb2 = "mite.stats_outputs.influxdb:influxdb_output"
-influxdb3 = "mite.stats_outputs.influxdb:influxdb_output"
+influxdb1 = "mite_influxdb.output:influxdb_output"
+influxdb2 = "mite_influxdb.output:influxdb_output"
+influxdb3 = "mite_influxdb.output:influxdb_output"
 prometheus = "mite.stats_outputs.prometheus:prometheus_output"
 
 
@@ -168,6 +169,7 @@ packages = [
     "mite_websocket",
     "mite_playwright",
     "mite_recorder",
+    "mite_influxdb",
 ]
 
 [tool.hatch.envs.default]
@@ -353,7 +355,7 @@ line-ending = "auto"
 [tool.ruff.lint.isort]
 # NOTE: keep in sync with [tool.hatch.build.targets.wheel].packages and
 # [tool.coverage.run].source.
-known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool", "mite_recorder"]
+known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool", "mite_recorder", "mite_influxdb"]
 force-single-line = false
 lines-after-imports = 2
 
@@ -386,6 +388,7 @@ source = [
     "mite_db_datapool",
     "mite_playwright",
     "mite_recorder",
+    "mite_influxdb",
 ]
 omit = [
     "*/test/*",

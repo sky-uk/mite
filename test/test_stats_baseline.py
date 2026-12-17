@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from mite.cli import influxdb as cli_influxdb
 from mite.stats import Aggregator, load_stats_entry_points
-from mite.stats_outputs import influxdb
 from mite.stats_outputs.prometheus import PrometheusMetrics
+from mite_influxdb import cli as cli_influxdb
+from mite_influxdb import output as influxdb
 
 EXPECTED_FILE = Path(__file__).parent / "data" / "stats_expected_output.txt"
 
@@ -116,8 +116,8 @@ def _influx_init(processors=PROCESSORS):
     writer = mock.Mock()
     writer.return_value.write_points.return_value = done
     stats = load_stats_entry_points(include=processors)
-    with mock.patch.object(influxdb, "InfluxdbWriter", writer), \
-            mock.patch.object(influxdb, "influxdb_backend"), \
+    with mock.patch.object(cli_influxdb, "InfluxdbWriter", writer), \
+            mock.patch.object(cli_influxdb, "influxdb_backend"), \
             mock.patch.object(cli_influxdb, "load_stats_entry_points", return_value=stats), \
             mock.patch.object(cli_influxdb, "time_ns", return_value=FIXED_TIME_NS):
         assert cli_influxdb.influxdb_init({"URL": ["influxdb3://h/db"]}) == 0
