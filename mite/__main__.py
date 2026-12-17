@@ -28,7 +28,7 @@ import docopt
 import uvloop
 
 from .cli.command import GLOBAL_OPTIONS, configure_python_path, setup_logging
-from .utils import spec_import
+from .utils import missing_dependency, spec_import
 
 # Each command is a function taking the command line from the command name
 # onwards, like those plugins register in the mite_commands entry point group
@@ -54,17 +54,44 @@ def _plugin_commands():
     }
 
 
+def _summary(command, entry_point):
+    """The first line of a plugin command's help text, for mite --help."""
+    text = getattr(command, "usage", None)
+    if not isinstance(text, str):
+        module = sys.modules.get(entry_point.value.split(":")[0])
+        text = (module.__doc__ if module is not None else None) or ""
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return first.rstrip(".") or f"({entry_point.value.split(':')[0]})"
+
+
+def _available_plugin_commands():
+    """{name: summary} of the plugin commands that can run on this host.
+    Those whose dependencies aren't installed (their extra wasn't) are left
+    out; one that can't be loaded for another reason is listed with the
+    error, so it's noticed."""
+    available = {}
+    for name, entry_point in sorted(_plugin_commands().items()):
+        try:
+            command = entry_point.load()
+        except ImportError as e:
+            if missing_dependency(e, entry_point) is None:
+                available[name] = f"(can't be loaded: {e})"
+            continue
+        available[name] = _summary(command, entry_point)
+    return available
+
+
 def _usage():
     """The top-level help: the commands, including those installed plugins
     add, and the global options."""
     width = max(len(name) for name in COMMANDS)
     lines = ["Commands:"]
     lines += [f"    {name:{width}}  {summary}" for name, (_, summary) in COMMANDS.items()]
-    plugins = _plugin_commands()
+    plugins = _available_plugin_commands()
     if plugins:
         width = max(width, *(len(name) for name in plugins))
         lines += ["", "Commands added by plugins:"]
-        lines += [f"    {name:{width}}  ({ep.value.split(':')[0]})" for name, ep in sorted(plugins.items())]
+        lines += [f"    {name:{width}}  {summary}" for name, summary in plugins.items()]
     return __doc__.format(commands="\n".join(lines) + "\n") + "\n" + GLOBAL_OPTIONS
 
 

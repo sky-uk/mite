@@ -183,3 +183,41 @@ def test_influxdb_without_its_extra_is_a_one_line_error():
     with _commands(entry_point), mock.patch.object(cli, "setup_logging"):
         code = _run(["influxdb", "init", "influxdb3://h/db"])
     assert code == "mite: the influxdb command is not available on this host: No module named 'influxdb_client'"
+
+
+def _help(*entry_points, capsys):
+    with _commands(*entry_points):
+        assert _run(["--help"]) is None
+    return capsys.readouterr().out
+
+
+def test_help_leaves_out_commands_whose_dependencies_arent_installed(capsys):
+    missing = ModuleNotFoundError("No module named 'influxdb_client'", name="influxdb_client")
+    out = _help(
+        _EntryPoint("influxdb", raises=missing, value="mite_influxdb.cli:main"),
+        _EntryPoint("greet", mock.Mock(usage="Say hello\n\nUsage:\n    mite greet\n"), value="my_plugin.cli:main"),
+        capsys=capsys,
+    )
+    assert "    greet       Say hello" in out
+    assert "influxdb" not in out
+
+
+def test_help_has_no_plugin_section_when_none_can_run(capsys):
+    missing = ModuleNotFoundError("No module named 'bs4'", name="bs4")
+    out = _help(_EntryPoint("har", raises=missing, value="mite_browser.har_to_mite:main"), capsys=capsys)
+    assert "Commands added by plugins" not in out
+
+
+def test_help_lists_a_broken_plugin_with_its_error(capsys):
+    broken = ModuleNotFoundError("No module named 'my_plugin.cli'", name="my_plugin.cli")
+    out = _help(_EntryPoint("greet", raises=broken, value="my_plugin.cli:main"), capsys=capsys)
+    assert "    greet       (can't be loaded: No module named 'my_plugin.cli')" in out
+
+
+def test_mite_influxdb_and_mite_recorder_summaries(capsys):
+    import importlib.metadata
+
+    real = [ep for ep in importlib.metadata.entry_points(group="mite_commands") if ep.name in ("influxdb", "recorder")]
+    out = _help(*real, capsys=capsys)
+    assert "Create mite's measurements in InfluxDB (influxdb init)" in out
+    assert "Keep the test data that data creation journeys create" in out
