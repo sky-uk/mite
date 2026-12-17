@@ -1,6 +1,8 @@
 """\
-Create mite's measurements in InfluxDB, so dashboards can be built before a
-test has sent any data. Writes one empty point for each stat.
+Create mite's measurements in InfluxDB (influxdb init)
+
+Creates them so dashboards can be built before a test has sent any data, by
+writing one empty point for each stat.
 
 Usage:
     mite influxdb init [options] URL...

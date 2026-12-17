@@ -245,7 +245,11 @@ def main(argv):
 - Give your usage text examples, as `mite`'s own commands do. With docopt,
   don't let a line in it start with an option (e.g. a wrapped example):
   docopt reads such a line as another definition of that option.
-- `mite --help` lists the commands installed plugins add.
+- `mite --help` lists the commands plugins add, if they can run: a command
+  whose dependencies aren't installed (its extra wasn't) is left out. Its
+  summary there is the first line of your usage text (or of your module's
+  docstring), so start that text with a one-line summary and a blank line, as
+  mite's own commands do.
 - mite's own commands always win: a plugin command with the same name as one
   of them is never run.
 - If your plugin can't be imported (e.g. a dependency isn't installed),

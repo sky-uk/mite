@@ -1,7 +1,8 @@
 """\
-Keep the test data that data creation journeys create, for datapools to read
-in later tests: the data of each data_created message is appended to
-<name>.msgpack in --dir, and a purge_data message deletes that file.
+Keep the test data that data creation journeys create
+
+Datapools read it in later tests: the data of each data_created message is
+appended to <name>.msgpack in --dir, and a purge_data message deletes that file.
 
 Usage:
     mite recorder [options]

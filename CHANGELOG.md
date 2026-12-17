@@ -438,6 +438,11 @@ Fewer options, each doing more, and help for each command.
 - `mite COMMAND --help` shows that command's options and examples; `mite
   --help` lists the commands and the global options (39 lines, from 126).
 - `mite --version` prints the version (it printed nothing).
+- `mite --help` lists only the plugin commands that can run on this host,
+  each with the first line of its help text as its summary (it listed
+  every registered one, by module). A command whose extra isn't
+  installed, such as `influxdb` without `mite[influxdb]`, is left out; one
+  that fails to load for another reason is listed with the error.
 - `docs/environment.md` lists every environment variable mite reads, and
   explains memory tracing.
 

@@ -189,7 +189,7 @@ Plugins can add their own ``mite`` commands through the ``mite_commands``
 entry point group, without changing mite. Each entry point names a function
 called with the command line from the command name onwards, the same as
 mite's own commands; the global options before the command name apply as
-usual. ``mite --help`` lists the commands installed plugins add. For example, ``mite_browser`` adds
+usual. ``mite --help`` lists the commands plugins add that can run on this host. For example, ``mite_browser`` adds
 ``mite har``:
 
 .. code-block:: toml
