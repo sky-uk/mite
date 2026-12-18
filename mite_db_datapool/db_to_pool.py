@@ -4,7 +4,7 @@ from collections import deque
 
 from sqlalchemy import text
 
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import DataPool, DataPoolExhausted, DataPoolItem
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ warnings.warn(
 )
 
 
-class DBIterableDataPool:
+class DBIterableDataPool(DataPool):
     def __init__(
         self,
         db_engine,

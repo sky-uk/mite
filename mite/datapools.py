@@ -1,4 +1,5 @@
 import logging
+from abc import ABC, abstractmethod
 from collections import deque, namedtuple
 
 logger = logging.getLogger(__name__)
@@ -11,7 +12,36 @@ class DataPoolExhausted(BaseException):
     pass
 
 
-class RecyclableIterableDataPool:
+class DataPool(ABC):
+    """Base class for datapools.
+
+    A datapool supplies one item of test data each time a journey
+    starts. Subclass it and fill in `checkout` and `checkin`.
+
+    Mite calls `checkout` with the keyword `config=`, so keep that
+    parameter name. The `data` of the returned `DataPoolItem` must be a
+    tuple, because Mite unpacks it into the journey's arguments.
+    Raising `DataPoolExhausted` from `checkout` ends the scenario.
+
+    Mite calls `checkin` with the item's id when the journey that used
+    the item has finished. Mite skips the call once the scenario has
+    been removed.
+
+    Inheriting from this class is optional. Mite does not check the
+    type of a datapool, so any object with these two async methods
+    works.
+    """
+
+    @abstractmethod
+    async def checkout(self, config) -> DataPoolItem:
+        """Return the next `DataPoolItem`, or raise `DataPoolExhausted`."""
+
+    @abstractmethod
+    async def checkin(self, item_id):
+        """Take back the item with this id."""
+
+
+class RecyclableIterableDataPool(DataPool):
     def __init__(self, iterable):
         self._data = iterable
         self._initialized = False
@@ -42,7 +72,7 @@ class RecyclableIterableDataPool:
         self._available.append(item_id)
 
 
-class IterableDataPool:
+class IterableDataPool(DataPool):
     def __init__(self, iterable):
         self._iter = enumerate(iterable, 1)
 
@@ -65,7 +95,7 @@ def recyclable_iterable_datapool(fn):
     return RecyclableIterableDataPool(fn())
 
 
-class SingleRunDataPool:
+class SingleRunDataPool(DataPool):
     def __init__(self, data_item):
         self.has_ran = False
         self.data_item = data_item
@@ -80,7 +110,7 @@ class SingleRunDataPool:
         raise DataPoolExhausted()
 
 
-class SingleRunDataPoolWrapper:
+class SingleRunDataPoolWrapper(DataPool):
     def __init__(self, data_pool):
         self.has_ran = False
         self.data_pool = data_pool

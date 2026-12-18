@@ -2,7 +2,9 @@ import pytest
 from pytest import raises
 
 from mite.datapools import (
+    DataPool,
     DataPoolExhausted,
+    DataPoolItem,
     IterableDataPool,
     RecyclableIterableDataPool,
 )
@@ -71,3 +73,28 @@ class TestIterableDataPool:
         dp = IterableDataPool(my_iterable())
         with raises(Exception, match="oops"):
             await dp.checkout(scenario_manager)
+
+
+class _OnlyCheckout(DataPool):
+    async def checkout(self, config):
+        return DataPoolItem(1, "x")
+
+
+class _OnlyCheckin(DataPool):
+    async def checkin(self, item_id):
+        pass
+
+
+@pytest.mark.parametrize(
+    "cls, missing",
+    [
+        pytest.param(DataPool, "checkin", id="no_methods"),
+        pytest.param(_OnlyCheckout, "checkin", id="only_checkout"),
+        pytest.param(_OnlyCheckin, "checkout", id="only_checkin"),
+    ],
+)
+def test_datapool_subclass_missing_abstract_method_cannot_be_instantiated(
+    cls, missing
+):
+    with raises(TypeError, match=missing):
+        cls()

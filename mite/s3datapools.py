@@ -3,12 +3,12 @@ from collections import deque
 
 import boto3
 
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import DataPool, DataPoolExhausted, DataPoolItem
 
 logger = logging.getLogger(__name__)
 
 
-class S3IterableDataPool:
+class S3IterableDataPool(DataPool):
     def __init__(
         self,
         bucket_name,
