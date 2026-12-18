@@ -30,7 +30,7 @@ and takes only the context.
 
 ## The core datapools
 
-All of these live in `mite.datapools`.
+All of these live in `mite.datapools` and subclass `DataPool`.
 
 `IterableDataPool`
 : Wraps an iterable and hands out each item once.  When the data runs
@@ -139,8 +139,9 @@ scenario the same way as a directly constructed pool, and
 
 ## Writing your own
 
-A datapool is an object with two async methods, `checkin` and `checkout`.
-Mite calls them like this:
+A datapool is any object with two async methods. Subclass `DataPool`
+from `mite.datapools` and fill in both, or write the same two methods on
+your own class. Inheriting is optional. Mite calls the methods like this:
 
 | Method | Mite calls it with | Returns | Raises |
 | --- | --- | --- | --- |
@@ -159,10 +160,10 @@ Mite calls them like this:
 This skeleton shows where each part goes:
 
 ```python
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import DataPool, DataPoolExhausted, DataPoolItem
 
 
-class MyDataPool:
+class MyDataPool(DataPool):
     async def checkout(self, config):
         """Return a DataPoolItem(id, data), where data is a tuple."""
         # Return DataPoolItem(...) while you have data.
@@ -170,7 +171,7 @@ class MyDataPool:
         raise NotImplementedError
 
     async def checkin(self, item_id):
-        """Take back the item with this id. Return nothing."""
+        """Take back the item with this id."""
         raise NotImplementedError
 ```
 
