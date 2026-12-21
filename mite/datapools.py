@@ -12,6 +12,21 @@ class DataPoolExhausted(BaseException):
     pass
 
 
+class UnexpectedDataPoolExhausted(Exception):
+    """Raised by a recyclable datapool when every item is checked out.
+
+    This means the datapool has fewer items than journeys running at
+    once. Mite does not catch it, so the run fails. It does not subclass
+    `DataPoolExhausted`, which would silently remove the scenario.
+    """
+
+
+RECYCLABLE_EMPTIED_MESSAGE = (
+    "Recyclable iterable datapool was emptied! Every item is checked out, "
+    "so use a datapool with at least as many items as journeys running at once."
+)
+
+
 class DataPool(ABC):
     """Base class for datapools.
 
@@ -21,7 +36,9 @@ class DataPool(ABC):
     Mite calls `checkout` with the keyword `config=`, so keep that
     parameter name. The `data` of the returned `DataPoolItem` must be a
     tuple, because Mite unpacks it into the journey's arguments.
-    Raising `DataPoolExhausted` from `checkout` ends the scenario.
+    Raising `DataPoolExhausted` from `checkout` ends the scenario. A
+    recyclable datapool that runs out should raise
+    `UnexpectedDataPoolExhausted` instead, so the run fails.
 
     Mite calls `checkin` with the item's id when the journey that used
     the item has finished. Mite skips the call once the scenario has
@@ -60,7 +77,7 @@ class RecyclableIterableDataPool(DataPool):
             item_id = self._available.popleft()
             return DataPoolItem(item_id, self._data[item_id])
         else:
-            raise Exception("Recyclable iterable datapool was emptied!")
+            raise UnexpectedDataPoolExhausted(RECYCLABLE_EMPTIED_MESSAGE)
 
     async def checkin(self, item_id):
         if self._available is None:

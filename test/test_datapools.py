@@ -2,9 +2,11 @@ import pytest
 from pytest import raises
 
 from mite.datapools import (
+    RECYCLABLE_EMPTIED_MESSAGE,
     DataPool,
     DataPoolExhausted,
     DataPoolItem,
+    UnexpectedDataPoolExhausted,
     IterableDataPool,
     RecyclableIterableDataPool,
 )
@@ -30,6 +32,18 @@ class TestRecyclableIterableDataPool:
         await dp.checkout(scenario_manager)
         with raises(Exception, match="Recyclable iterable datapool was emptied!"):
             await dp.checkout(scenario_manager)
+
+    async def test_unexpected_exhaustion_does_not_remove_scenario(self):
+        scenario_manager = ScenarioManager()
+        dp = RecyclableIterableDataPool("ab")
+        await dp.checkout(scenario_manager)
+        await dp.checkout(scenario_manager)
+
+        with raises(UnexpectedDataPoolExhausted) as excinfo:
+            await dp.checkout(scenario_manager)
+
+        assert str(excinfo.value) == RECYCLABLE_EMPTIED_MESSAGE
+        assert not isinstance(excinfo.value, DataPoolExhausted)
 
     async def test_checkin(self):
         scenario_manager = ScenarioManager()
