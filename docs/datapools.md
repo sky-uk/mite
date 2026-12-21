@@ -1,8 +1,5 @@
 # Datapools
 
-Read this page after the tutorial, when you need to choose or write a
-datapool.
-
 ## How to choose
 
 | Need | Use |
@@ -141,7 +138,8 @@ scenario the same way as a directly constructed pool, and
 
 ## Writing your own
 
-A datapool is any object with two async methods. Mite calls them like this:
+A datapool is an object with two specific async methods: checkin and checkout.
+Mite calls them like this:
 
 | Method | Mite calls it with | Returns | Raises |
 | --- | --- | --- | --- |
