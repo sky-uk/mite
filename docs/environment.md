@@ -8,7 +8,7 @@ Most are for debugging, or are secrets that shouldn't be on a command line.
 | `MITE_CONF_<name>` | every command with `--config` | Sets the config value `<name>`, with the default config loader. See {doc}`config`. |
 | `MITE_EVAL_CONF_<name>` | every command with `--config` | Sets the config value `<name>` to the Python expression's value. See {doc}`config`. |
 | `MITE_CONF_OTEL_*` | journeys | OpenTelemetry tracing settings. See {doc}`otel`. |
-| `MITE_MEMORY_TRACING` | `mite scenario test`, `mite journey test/run` | Prints the code whose memory use grew most, every so many seconds. See [Memory tracing](#memory-tracing). |
+| `MITE_MEMORY_TRACING` | `mite scenario`, `mite journey` | Prints the code whose memory use grew most, every so many seconds. See [Memory tracing](#memory-tracing). |
 | `MITE_PROFILE` | every command | `1` uses asyncio's own event loop rather than uvloop, so Python profilers can see into it. |
 | `PYTHONBREAKPOINT`, `PYTHONPOSTMORTEM` | `--debugging` | Choose the debugger `--debugging` drops into. See {doc}`tutorial`. |
 | `MITE_LOGGING_URL` | `mite controller` | The default for `--logging-webhook`. |
@@ -23,7 +23,7 @@ To look for memory that grows during a test (in your journeys, a plugin, or
 mite itself), set `MITE_MEMORY_TRACING` to a number of seconds:
 
 ```sh
-MITE_MEMORY_TRACING=60 mite scenario test my_tests.scenarios:soak
+MITE_MEMORY_TRACING=60 mite scenario my_tests.scenarios:soak
 ```
 
 Every 60 seconds, mite prints the 10 lines of code whose memory use grew
@@ -50,7 +50,7 @@ from last" print after print is the one to look at.
 - **Cost:** tracing records every allocation, which slows the test and uses
   more memory. Use it to investigate, not in tests whose results you keep.
 - **Where:** only the test commands run on this machine use it. To trace a
-  runner, run the same scenario with `mite scenario test`.
+  runner, run the same scenario with `mite scenario`.
 - A value that isn't a positive number of seconds is an error.
 
 It uses Python's [tracemalloc](https://docs.python.org/3/library/tracemalloc.html).

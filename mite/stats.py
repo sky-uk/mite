@@ -337,7 +337,7 @@ class Aggregator:
     covering the messages since the previous dump, and resets the values.
 
     In ``mite stats`` the sender is the stats-out socket, read by
-    ``mite exporter``. In ``mite ... test`` the senders are the stats outputs
+    ``mite exporter``. In ``mite scenario`` and ``mite journey`` the senders are the stats outputs
     themselves (InfluxDB, Prometheus).
 
     Each aggregator has its own :class:`StatAggregation` per stat, so several

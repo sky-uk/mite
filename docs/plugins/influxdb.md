@@ -46,10 +46,10 @@ number of path segments, or an unset credential variable are errors too.
 Pass `--stats-output` once per InfluxDB server:
 
 ```bash
-mite journey test --stats-output=influxdb3://localhost:8181/mite mite.example:journey mite.example:datapool
+mite journey --stats-output=influxdb3://localhost:8181/mite mite.example:journey mite.example:datapool
 
 # Two servers at once, each with its own token
-mite scenario test \
+mite scenario \
     --stats-output=influxdb3://influx-a:8181/mite?token_env=INFLUX_A_TOKEN \
     --stats-output=influxdb1://influx-b:8086/mite?buckets=true \
     mite.example:scenario

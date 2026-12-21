@@ -15,7 +15,7 @@ Examples:
     mite recorder --in-socket=tcp://duplicator:14306 --dir=/data/recorder_data
 
     # in a test on this machine, use it as a processor instead
-    mite scenario test my_tests.scenarios:data_creation --processor=mite_recorder:Recorder
+    mite scenario my_tests.scenarios:data_creation --processor=mite_recorder:Recorder
 
 See docs/plugins/recorder.md.
 """

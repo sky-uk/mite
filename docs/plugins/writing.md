@@ -150,7 +150,7 @@ of `mite_stats`; they're only aggregated when named in
 
 ## Benchmark requests
 
-The exact statistics behind `mite scenario test` and `mite journey test`
+The exact statistics behind `mite scenario` and `mite journey`
 (the console output and `--benchmark`'s report and limits) count
 requests by message type. Register yours under `mite_benchmark_requests`, as
 a collection of message type names. Each message of those types is one
@@ -287,7 +287,7 @@ To handle the messages of a test (keep some of them, forward them, alert on
 them), ship a **processor**: a class with `process_message` and/or
 `process_raw_message` (see {doc}`../components`). It then works everywhere
 without more code: in a test on one machine with
-`mite scenario test ... --processor=mite_myplugin:MyProcessor`, and in a
+`mite scenario ... --processor=mite_myplugin:MyProcessor`, and in a
 distributed test in its own `mite receiver --processor=mite_myplugin:MyProcessor`.
 
 Also ship a **command** only when your processor is a role operators deploy the

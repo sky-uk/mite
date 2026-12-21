@@ -184,7 +184,7 @@ def test_test_mode_adds_processors_to_the_built_ins(plugin):
 def test_scenario_sender_is_the_in_process_receiver(monkeypatch):
     from mite.cli import test as cli_test
 
-    # scenario test gives the scenario the receiver its processors listen to
+    # mite scenario gives the scenario the receiver its processors listen to
     run = mock.Mock()
     monkeypatch.setattr(cli_test, "test_scenarios", run)
     monkeypatch.setattr(cli_test, "_create_config_manager", mock.Mock())

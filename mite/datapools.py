@@ -1,5 +1,6 @@
 import logging
 from collections import deque, namedtuple
+from itertools import count
 
 logger = logging.getLogger(__name__)
 
@@ -80,16 +81,29 @@ class SingleRunDataPool:
         raise DataPoolExhausted()
 
 
-class SingleRunDataPoolWrapper:
-    def __init__(self, data_pool):
-        self.has_ran = False
-        self.data_pool = data_pool
+class LimitedDataPool:
+    """A datapool that hands out at most `runs` items, then is exhausted,
+    which ends the scenario: from `data_pool`, or without one, items with
+    no data (so the journey is called with no arguments). Check-ins are
+    passed on, so a pool that hands items out again still can."""
 
-    async def checkin(self, item_id):
-        pass
+    def __init__(self, runs, data_pool=None):
+        self._remaining = runs
+        self._data_pool = data_pool
+        self._ids = count(1)
 
     async def checkout(self, config):
-        if not self.has_ran:
-            self.has_ran = True
-            return await self.data_pool.checkout(config)
-        raise DataPoolExhausted()
+        if self._remaining <= 0:
+            raise DataPoolExhausted()
+        if self._data_pool is None:
+            item = DataPoolItem(next(self._ids), ())
+        else:
+            item = await self._data_pool.checkout(config)
+            if item is None:
+                return None
+        self._remaining -= 1
+        return item
+
+    async def checkin(self, item_id):
+        if self._data_pool is not None:
+            await self._data_pool.checkin(item_id)

@@ -71,3 +71,54 @@ class TestIterableDataPool:
         dp = IterableDataPool(my_iterable())
         with raises(Exception, match="oops"):
             await dp.checkout(scenario_manager)
+
+
+class TestLimitedDataPool:
+    async def test_without_a_datapool_hands_out_empty_items(self):
+        from mite.datapools import DataPoolExhausted, LimitedDataPool
+
+        pool = LimitedDataPool(2)
+        items = [await pool.checkout(None), await pool.checkout(None)]
+        assert [item.data for item in items] == [(), ()]
+        assert items[0].id != items[1].id
+        with pytest.raises(DataPoolExhausted):
+            await pool.checkout(None)
+
+    async def test_with_a_datapool_hands_out_its_items_then_is_exhausted(self):
+        from mite.datapools import DataPoolExhausted, IterableDataPool, LimitedDataPool
+
+        pool = LimitedDataPool(2, IterableDataPool([("a",), ("b",), ("c",)]))
+        assert [(await pool.checkout(None)).data for _ in range(2)] == [("a",), ("b",)]
+        with pytest.raises(DataPoolExhausted):
+            await pool.checkout(None)
+
+    async def test_the_datapool_running_out_first_ends_it_too(self):
+        from mite.datapools import DataPoolExhausted, IterableDataPool, LimitedDataPool
+
+        pool = LimitedDataPool(5, IterableDataPool([("a",)]))
+        await pool.checkout(None)
+        with pytest.raises(DataPoolExhausted):
+            await pool.checkout(None)
+
+    async def test_passes_check_ins_on(self):
+        from unittest.mock import AsyncMock
+
+        from mite.datapools import DataPoolItem, LimitedDataPool
+
+        inner = AsyncMock()
+        inner.checkout.return_value = DataPoolItem(9, ("x",))
+        pool = LimitedDataPool(1, inner)
+        item = await pool.checkout(None)
+        await pool.checkin(item.id)
+        inner.checkin.assert_awaited_once_with(9)
+
+    async def test_an_item_not_ready_yet_doesnt_count(self):
+        from unittest.mock import AsyncMock
+
+        from mite.datapools import DataPoolItem, LimitedDataPool
+
+        inner = AsyncMock()
+        inner.checkout.side_effect = [None, DataPoolItem(1, ())]
+        pool = LimitedDataPool(1, inner)
+        assert await pool.checkout(None) is None
+        assert (await pool.checkout(None)).id == 1

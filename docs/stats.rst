@@ -208,7 +208,7 @@ The following processors are provided by mite:
 Exact and estimated percentiles
 -------------------------------
 
-``mite scenario test`` and ``mite journey test`` compute two sets of
+``mite scenario`` and ``mite journey`` compute two sets of
 response time statistics:
 
 - The console output every 2 seconds, and the ``--benchmark`` report and

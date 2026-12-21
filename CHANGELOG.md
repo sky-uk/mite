@@ -432,6 +432,17 @@ Fewer options, each doing more, and help for each command.
   files, both ways. `mite cat` takes an optional file (standard input
   without one) in either direction. A line that isn't JSON is reported by
   number.
+- **`test` and `run` are gone from the test commands.** `mite scenario
+  SPEC` and `mite journey SPEC [DATAPOOL]` run a test on this machine. The
+  old forms are usage errors; `mite journey test|run SPEC` says what
+  changed.
+- **`mite journey --runs=N`** stops after N journeys in all, alongside
+  `--volume=N`, how many run at once: `--runs=1` replaces
+  `mite journey run`, and `--volume=5 --runs=100` runs 100, 5 at a time.
+  Without `--runs`, a journey runs until stopped or its datapool runs out,
+  as `journey test` did. A journey without a datapool runs with no data.
+  `mite.datapools.SingleRunDataPoolWrapper` becomes `LimitedDataPool(runs,
+  data_pool=None)`, which also passes check-ins on to the datapool.
 - **Options belong to commands.** Each command accepts only its own
   options, plus the global `--log-level`, `--exclude-working-directory` and
   `--message-backend`, which can go before or after the command name. For
@@ -507,6 +518,11 @@ Fewer options, each doing more, and help for each command.
 | test commands' `--out-socket` / `--message-socket` | remove it |
 | `--journey-logging` | remove it; see `mite_journey_error_total` |
 | `--memory-tracing` | `MITE_MEMORY_TRACING=60` |
+| `mite scenario test SPEC ...` | `mite scenario SPEC ...` |
+| `mite journey test SPEC [DATAPOOL] ...` | `mite journey SPEC [DATAPOOL] ...` |
+| `mite journey run SPEC [DATAPOOL] ...` | `mite journey SPEC [DATAPOOL] --runs=1 ...` |
+| `SingleRunDataPoolWrapper(pool)` | `LimitedDataPool(1, pool)` |
+| `mite scenario test APP.sky_stubbed_nft:short_benchmark_scenario --report --hide-constant-logs --max-errors-threshold=25 --benchmark-percentiles=50:0,90:400,98:1100,99:0` | `mite scenario APP.sky_stubbed_nft:short_benchmark_scenario --hide-constant-logs --benchmark='{"p50": null, "p90": 400, "p98": 1100, "p99": null, "errors": 25}'` |
 | `mite uncat < messages.json` | `mite cat --repack < messages.json` (or `mite cat --repack messages.json`) |
 | `RequestStatsOutput(opts)` | `RequestStatsOutput(benchmark=..., hide_constant_logs=...)` |
 | `--message-processors=my.module:AdjustedStatsOutput,mite.logoutput:MsgOutput` | `--processor=my.module:AdjustedStatsOutput` |

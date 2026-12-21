@@ -1,5 +1,4 @@
-"""The benchmark at the end of ``mite scenario test`` and ``mite journey
-test``: the limits that fail the test, and the report.
+"""The benchmark at the end of ``mite scenario`` and ``mite journey``: the limits that fail the test, and the report.
 
 The settings are one dict, given to ``--benchmark`` as inline JSON, a path to
 a ``.json`` file, or a ``module:attribute`` spec. Each key is something to

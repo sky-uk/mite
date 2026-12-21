@@ -65,8 +65,8 @@ The global options (`--log-level` and so on) work before or after
 **In a test on this machine**, as a processor:
 
 ```sh
-mite scenario test my_tests.scenarios:data_creation --processor=mite_recorder:Recorder
-mite scenario test my_tests.scenarios:data_creation --processor='mite_recorder:Recorder("/data/recorder_data")'
+mite scenario my_tests.scenarios:data_creation --processor=mite_recorder:Recorder
+mite scenario my_tests.scenarios:data_creation --processor='mite_recorder:Recorder("/data/recorder_data")'
 ```
 
 `mite_recorder:Recorder(target_dir="recorder_data")` takes the directory
@@ -79,5 +79,5 @@ default and a `--dir` option.
 | 3.x | 4.0 |
 |---|---|
 | `mite recorder --recorder-socket=S --recorder-dir=D` | `mite recorder --in-socket=S --dir=D` |
-| `mite scenario test ...` (recorded to `--recorder-dir`, default `recorder_data`, always) | `mite scenario test ... --processor=mite_recorder:Recorder` (only when asked) |
+| `mite scenario test ...` (recorded to `--recorder-dir`, default `recorder_data`, always) | `mite scenario ... --processor=mite_recorder:Recorder` (only when asked) |
 | `from mite.recorder import Recorder` | `from mite_recorder import Recorder` |

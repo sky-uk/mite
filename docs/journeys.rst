@@ -24,7 +24,7 @@ accomplished by **data creation scenarios**.
 Firstly, when running a data creation scenario, we need the
 :doc:`recorder <plugins/recorder>`, which ships with mite as the
 ``mite_recorder`` plugin: give ``--processor=mite_recorder:Recorder`` to
-``mite scenario test``, or run ``mite recorder`` alongside a distributed
+``mite scenario``, or run ``mite recorder`` alongside a distributed
 test.  This will write the data as it is created to a series of
 `msgpack`_-format files in a directory called ``recorder_data``.  These files will become the input
 for a datapool for the load test journeys (see below).

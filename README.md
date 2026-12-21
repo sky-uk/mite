@@ -144,8 +144,8 @@ def scenario():
 Test the journey on its own first, then run the whole scenario:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
-MITE_CONF_test_msg="Hello from mite" mite scenario test mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite scenario mite.example:scenario
 ```
 
 The full walkthrough — the journey context, custom datapools, debugging with

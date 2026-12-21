@@ -114,11 +114,11 @@ objects.
 
 Before running the scenario, we should test the journey in isolation as
 a scenario can be made up of multiple journeys.  This can be done with
-the `mite journey test` command.  We just need to pass the name of the
+the `mite journey` command.  We just need to pass the name of the
 journey and the datapool it requires:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
 ```
 
 If something goes wrong, adding the `--debugging` flag to this command
@@ -146,7 +146,7 @@ In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite scenario test mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite scenario mite.example:scenario
 ```
 
 To scale this up across machines, see {doc}`design-deployment`.

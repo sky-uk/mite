@@ -59,7 +59,7 @@ This environment variable controls whether tracing is available. When `false`, e
 ### 2. Run Your Test
 
 ```bash
-mite scenario test demo_otel:scenario --hide-constant-logs
+mite scenario demo_otel:scenario --hide-constant-logs
 ```
 
 **Important:** Only `@mite_http_traced` journeys and their transactions/HTTP requests will be traced. Regular `@mite_http` journeys have zero tracing overhead.
@@ -91,7 +91,7 @@ All settings are controlled via environment variables:
 ```bash
 MITE_CONF_OTEL_ENABLED=true \
 MITE_CONF_OTEL_SPAN_PROCESSOR=console \
-mite scenario test demo_otel:scenario --hide-constant-logs
+mite scenario demo_otel:scenario --hide-constant-logs
 ```
 
 ### Jaeger
@@ -101,7 +101,7 @@ mite scenario test demo_otel:scenario --hide-constant-logs
 MITE_CONF_OTEL_ENABLED=true \
 MITE_CONF_OTEL_SPAN_PROCESSOR=otlp \
 MITE_CONF_OTEL_OTLP_ENDPOINT=http://localhost:4318/v1/traces \
-mite scenario test demo_otel:scenario --hide-constant-logs
+mite scenario demo_otel:scenario --hide-constant-logs
 # View: http://localhost:16686
 ```
 
@@ -112,7 +112,7 @@ mite scenario test demo_otel:scenario --hide-constant-logs
 MITE_CONF_OTEL_ENABLED=true \
 MITE_CONF_OTEL_SPAN_PROCESSOR=zipkin \
 MITE_CONF_OTEL_OTLP_ENDPOINT=http://localhost:9411/api/v2/spans \
-mite scenario test demo_otel:scenario --hide-constant-logs
+mite scenario demo_otel:scenario --hide-constant-logs
 # View: http://localhost:9411
 ```
 
@@ -124,7 +124,7 @@ MITE_CONF_OTEL_SAMPLER_RATIO=0.01 \
 MITE_CONF_OTEL_SPAN_PROCESSOR=otlp \
 MITE_CONF_OTEL_OTLP_ENDPOINT=https://collector.company.com:4318/v1/traces \
 MITE_CONF_OTEL_OTLP_HEADERS="Authorization=Bearer ${API_KEY}" \
-mite scenario test production:scenario --hide-constant-logs
+mite scenario production:scenario --hide-constant-logs
 ```
 
 ## Trace Structure

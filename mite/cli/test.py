@@ -8,7 +8,7 @@ import sys
 import time
 import tracemalloc
 
-from mite.datapools import SingleRunDataPoolWrapper
+from mite.datapools import LimitedDataPool
 from mite.logoutput import DebugMessageOutput, MsgOutput, RequestStatsOutput
 
 from .. import benchmark
@@ -17,7 +17,6 @@ from ..processors import ProcessorError, add_processor, close_processors, make_p
 from ..stats import Aggregator
 from ..stats_outputs import load_stats_outputs
 from ..utils import pack_msg, spec_import
-from ..volume_model import oneshot_vm
 from .command import CommandError, command
 from .common import (
     TUNING,
@@ -83,7 +82,7 @@ Run a scenario on this machine, with its volume models, until they finish.
 To spread a scenario over several machines, use mite controller and mite runner.
 
 Usage:
-    mite scenario test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... SCENARIO_SPEC
+    mite scenario [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... SCENARIO_SPEC
 
 Arguments:
     SCENARIO_SPEC  The scenario (module:attribute)
@@ -92,48 +91,52 @@ Arguments:
 {BENCHMARK_HELP}
 {ENVIRONMENT_HELP}
 Examples:
-    mite scenario test mite.example:scenario
+    mite scenario mite.example:scenario
 
     # report, and fail the test if there are more than 25 errors or the 90th percentile is over 400ms
-    mite scenario test my_tests.scenarios:checkout --benchmark='{{"p90": 400, "errors": 25}}'
+    mite scenario my_tests.scenarios:checkout --benchmark='{{"p90": 400, "errors": 25}}'
 
     # limits kept with the tests, for the run and for its transactions
-    mite scenario test my_tests.scenarios:checkout --benchmark=my_tests.benchmarks:checkout
+    mite scenario my_tests.scenarios:checkout --benchmark=my_tests.benchmarks:checkout
 
     # set the config value test_msg
-    mite scenario test mite.example:scenario --add-to-config=test_msg:Hello
+    mite scenario mite.example:scenario --add-to-config=test_msg:Hello
 
     # also keep every message, for mite cat
-    mite scenario test my_tests.scenarios:checkout --processor=mite.processors.collector:Collector
+    mite scenario my_tests.scenarios:checkout --processor=mite.processors.collector:Collector
 """
 
 JOURNEY_USAGE = f"""\
-Run a single journey on this machine: "test" runs it repeatedly at --volume
-concurrent journeys until stopped or its datapool runs out; "run" runs it once.
+Run a single journey on this machine, --volume at a time: until stopped or
+its datapool runs out, or --runs times in all.
 
 Usage:
-    mite journey test [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... JOURNEY_SPEC [DATAPOOL_SPEC]
-    mite journey run [options] [--add-to-config=KEY:VALUE]... [--processor=PROCESSOR]... JOURNEY_SPEC [DATAPOOL_SPEC]
+    mite journey [options] [--add-to-config=KEY:VALUE]... [--stats-output=URL]... [--processor=PROCESSOR]... JOURNEY_SPEC [DATAPOOL_SPEC]
 
 Arguments:
     JOURNEY_SPEC   The journey (module:attribute)
     DATAPOOL_SPEC  The datapool (module:attribute) to give it data
 
 Options:
-    --volume=NUMBER  Number of journeys to run at once, for journey test [default: 1]
+    --volume=NUMBER  How many journeys run at once [default: 1]
+    --runs=NUMBER    How many journeys run in all, then the test stops; by default, until it's
+                     stopped or the datapool runs out. --runs=1 runs the journey once
 
 {TEST_OPTIONS}
 {BENCHMARK_HELP}
 {ENVIRONMENT_HELP}
 Examples:
-    mite journey test mite.example:journey mite.example:datapool --benchmark='{{"p90": 400}}'
+    mite journey mite.example:journey mite.example:datapool --benchmark='{{"p90": 400}}'
 
     # set the config value test_msg, with an environment variable or --add-to-config
-    MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
-    mite journey test mite.example:journey mite.example:datapool --add-to-config=test_msg:Hello
+    MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
+    mite journey mite.example:journey mite.example:datapool --add-to-config=test_msg:Hello
 
     # run it once, and debug it if it fails
-    mite journey run my_tests.journeys:checkout --debugging
+    mite journey my_tests.journeys:checkout --runs=1 --debugging
+
+    # 100 journeys in all, 5 at a time
+    mite journey my_tests.journeys:checkout my_tests.datapools:users --volume=5 --runs=100
 """
 
 
@@ -355,13 +358,24 @@ def scenario_test_cmd(opts):
     )
 
 
+def _positive(opts, option):
+    value = opts[option]
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise CommandError(f"{option} must be a whole number of at least 1, got {value!r}")
+    return number
+
+
 def journey_test_cmd(opts):
     journey_spec = opts["JOURNEY_SPEC"]
-    if datapool_spec := opts["DATAPOOL_SPEC"]:
-        datapool = spec_import(datapool_spec)
-    else:
-        datapool = None
-    volumemodel = lambda start, end: int(opts["--volume"])
+    datapool = spec_import(opts["DATAPOOL_SPEC"]) if opts["DATAPOOL_SPEC"] else None
+    volume = _positive(opts, "--volume")
+    if opts["--runs"] is not None:
+        datapool = LimitedDataPool(_positive(opts, "--runs"), datapool)
+    volumemodel = lambda start, end: volume
     test_scenarios(
         journey_spec,
         opts,
@@ -370,30 +384,17 @@ def journey_test_cmd(opts):
     )
 
 
-def journey_run_cmd(opts):
-    journey_spec = opts["JOURNEY_SPEC"]
-    if datapool_spec := opts["DATAPOOL_SPEC"]:
-        datapool = SingleRunDataPoolWrapper(spec_import(datapool_spec))
-    else:
-        datapool = None
-    volume_model = oneshot_vm(stop_scenario=True)
-    test_scenarios(
-        journey_spec,
-        opts,
-        lambda sender: [(journey_spec, datapool, volume_model)],
-        _create_config_manager(opts),
-    )
-
-
 @command(SCENARIO_USAGE)
 def scenario_cmd(opts):
-    if opts["test"]:
-        scenario_test_cmd(opts)
+    scenario_test_cmd(opts)
 
 
 @command(JOURNEY_USAGE)
 def journey_cmd(opts):
-    if opts["test"]:
-        journey_test_cmd(opts)
-    elif opts["run"]:
-        journey_run_cmd(opts)
+    if opts["JOURNEY_SPEC"] in ("test", "run"):
+        # Before 4.0: mite journey test|run JOURNEY_SPEC [DATAPOOL_SPEC]
+        raise CommandError(
+            "mite journey takes the journey directly: mite journey JOURNEY_SPEC [DATAPOOL_SPEC], "
+            "with --runs=1 to run it once"
+        )
+    journey_test_cmd(opts)

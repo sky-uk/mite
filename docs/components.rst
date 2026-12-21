@@ -224,8 +224,8 @@ repeat it for several outputs:
 Credentials never go in the URL; outputs read them from environment
 variables, named by parameters such as ``token_env``.
 
-The same ``--stats-output`` option on ``mite scenario test`` and
-``mite journey test`` sends stats straight from the test process, without
+The same ``--stats-output`` option on ``mite scenario`` and
+``mite journey`` sends stats straight from the test process, without
 separate stats and exporter components.
 
 Further outputs can be added by plugins through the ``mite_stats_outputs``

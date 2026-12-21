@@ -10,10 +10,10 @@ Run "mite COMMAND --help" for a command's options and examples.
 {commands}
 Examples:
     # run the example scenario on this machine
-    mite scenario test mite.example:scenario
+    mite scenario mite.example:scenario
 
     # run the example journey, once
-    mite journey run mite.example:journey mite.example:datapool
+    mite journey mite.example:journey mite.example:datapool --runs=1
 
 Options:
     --version                    Show the version

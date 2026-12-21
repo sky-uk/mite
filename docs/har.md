@@ -82,7 +82,7 @@ From the directory that holds `my_journey.py`, run the journey once to
 check it works:
 
 ```console
-mite journey test my_journey:journey
+mite journey my_journey:journey
 ```
 
 A request that gets a different status code from the recording fails the
@@ -99,7 +99,7 @@ DURATION_S = 300
 Then run the scenario:
 
 ```console
-mite scenario test my_journey:scenario
+mite scenario my_journey:scenario
 ```
 
 The scenario works out how many journeys to run at once from

@@ -1,4 +1,4 @@
-"""The exact statistics behind mite ... test's console output, benchmark
+"""The exact statistics behind mite scenario's and mite journey's console output, benchmark
 report and thresholds (mite.logoutput.RequestStatsOutput)."""
 
 import unittest.mock as mock

@@ -2,8 +2,7 @@
 Benchmark testing
 =================
 
-A benchmark run is a short ``mite scenario test`` (or ``mite journey
-test``) that prints a report at the end and exits with status 1 if any
+A benchmark run is a short ``mite scenario`` (or ``mite journey``) that prints a report at the end and exits with status 1 if any
 limit is exceeded.  This makes it suitable as a pass/fail gate in a CI
 pipeline.
 
@@ -14,7 +13,7 @@ Give ``--benchmark`` the limits to check:
 
 .. code-block:: sh
 
-   mite scenario test my_tests.scenarios:benchmark_scenario \
+   mite scenario my_tests.scenarios:benchmark_scenario \
        --hide-constant-logs \
        --benchmark='{"p50": null, "p90": 400, "p98": 1100, "p99": null, "errors": 25}'
 
@@ -181,7 +180,7 @@ built-in ``RequestStatsOutput``:
 
 .. code-block:: sh
 
-   mite scenario test my_tests.scenarios:benchmark_scenario --benchmark='{"p90": 400}' \
+   mite scenario my_tests.scenarios:benchmark_scenario --benchmark='{"p90": 400}' \
        --processor=my_tests.benchmark:LessInjectedDelay
 
 - ``response_time(message)`` is called for each request message (see
