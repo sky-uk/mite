@@ -3,9 +3,9 @@
 ## 3.2.0
 
 ### Added
-- `mite.datapools.DataPool`, an abstract base class (ABC) that documents the
-  datapool interface (`checkout` and `checkin`). Core, S3 and DB datapools
-  inherit from it. Inheriting is optional for custom datapools.
+- `mite.datapools.DataPool`, an abstract base class that defines the
+  datapool interface with the methods `checkout` and `checkin`. Core, S3 and
+  DB datapools inherit from it. Inheriting is optional for custom datapools.
 - `mite.datapools.UnexpectedDataPoolExhausted`, an `Exception` that Mite
   does not catch.
 

@@ -43,8 +43,8 @@ All of these live in `mite.datapools` and subclass `DataPool`.
 ```{warning}
 If every item of a `RecyclableIterableDataPool` is checked out,
 `checkout` raises `UnexpectedDataPoolExhausted`. Mite does not catch it,
-so the run fails, and `mite scenario test` ends with a traceback. Use a
-datapool with at least as many items as journeys running at once.
+so `mite scenario test` ends with a traceback.
+Use a datapool with at least as many items as journeys running at once.
 ```
 
 `SingleRunDataPool(data_item)`
@@ -156,8 +156,8 @@ your own class. Inheriting is optional. Mite calls the methods like this:
 - `DataPoolExhausted` ends the scenario. It is a `BaseException`, so an
   `except Exception` in your pool does not catch it.
 - A recyclable pool that runs out should raise `UnexpectedDataPoolExhausted`,
-  imported from `mite.datapools`, so the run fails and the scenario does not
-  quietly end.
+  imported from `mite.datapools`, so the run fails with a traceback instead of
+  ending the scenario quietly.
 - Mite calls `checkin` when the journey that used the item has finished.
   Mite skips it if the scenario has been removed by then.
 

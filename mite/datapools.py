@@ -26,7 +26,6 @@ RECYCLABLE_EMPTIED_MESSAGE = (
     "so use a datapool with at least as many items as journeys running at once."
 )
 
-
 class DataPool(ABC):
     """Base class for datapools.
 
@@ -41,8 +40,8 @@ class DataPool(ABC):
     `UnexpectedDataPoolExhausted` instead, so the run fails.
 
     Mite calls `checkin` with the item's id when the journey that used
-    the item has finished. Mite skips the call once the scenario has
-    been removed.
+    the item has finished. Mite skips the call if the scenario is no
+    longer registered with the scenario manager.
 
     Inheriting from this class is optional. Mite does not check the
     type of a datapool, so any object with these two async methods
