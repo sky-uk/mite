@@ -1,13 +1,15 @@
-"""The exact statistics behind mite ... test's console output, benchmark
+"""The exact statistics behind mite scenario's and mite journey's console output, benchmark
 report and thresholds (mite.logoutput.RequestStatsOutput)."""
 
 import unittest.mock as mock
 
 import pytest
 
-from mite.logoutput import RequestStatsOutput, _percentile, load_benchmark_request_types
+from mite.benchmark import measure
+from mite.benchmark import percentile as _percentile
+from mite.logoutput import RequestStatsOutput, load_benchmark_request_types
 
-OPTS = {"--benchmark-percentiles": "50:0,99:0", "--hide-constant-logs": True}
+OPTS = {"benchmark": '{"p50": null, "p99": null}', "hide_constant_logs": True}
 
 
 def _http(total_time):
@@ -19,19 +21,19 @@ class TestPercentiles:
         # statistics.quantiles' default "exclusive" method put p99 of these at
         # 0.495, above the slowest response
         values = [0.1, 0.2, 0.3, 0.4]
-        output = RequestStatsOutput(OPTS)
+        output = RequestStatsOutput(**OPTS)
         with mock.patch("mite.logoutput.time.time", return_value=0):
             for v in values:
                 output.process_message(_http(v))
         output.finalise()
-        report = {p: result for p, _, result in output.percentiles_list_resp_time_store}
-        assert report[99] == pytest.approx(0.397)
-        assert report[99] <= max(values)
+        report = measure(output._global, ["p99"])
+        assert report["p99"] == pytest.approx(397)
+        assert report["p99"] <= max(values) * 1000
         output._global.recent_resp_times = sorted(values)
         assert output._pct(99) == "0.397000"
 
     def test_exact_sample_is_formatted(self):
-        output = RequestStatsOutput(OPTS)
+        output = RequestStatsOutput(**OPTS)
         output._global.recent_resp_times = [0.1, 0.2, 0.3]
         assert output._pct(50) == "0.200000"
 
@@ -41,20 +43,7 @@ class TestPercentiles:
 
     def test_no_samples(self):
         assert _percentile([], 50) is None
-        assert RequestStatsOutput(OPTS).percentiles_list_resp_time_store == []
-
-
-def test_test_mode_stops_before_running_without_request_stats_output():
-    from mite.cli import test as cli_test
-
-    with mock.patch.object(cli_test, "_create_scenario_manager"), mock.patch.object(
-        cli_test, "Controller"
-    ), mock.patch.object(cli_test, "_setup_msg_processors", return_value=[]), mock.patch.object(
-        cli_test, "_create_runner"
-    ) as create_runner:
-        with pytest.raises(SystemExit, match="must include mite.logoutput:RequestStatsOutput"):
-            cli_test.test_scenarios("t", {}, [], mock.Mock())
-    create_runner.assert_not_called()
+        assert measure(RequestStatsOutput(**OPTS)._global, ["p99"]) == {"p99": None}
 
 
 class _EntryPoint:
@@ -73,7 +62,7 @@ class TestBenchmarkRequestTypes:
     def test_request_types_come_from_plugins(self):
         plugins = [_EntryPoint("my_plugin", ("grpc_metrics",))]
         with mock.patch("importlib.metadata.entry_points", return_value=plugins):
-            output = RequestStatsOutput(OPTS)
+            output = RequestStatsOutput(**OPTS)
         assert output.message_types == {"grpc_metrics"}
         with mock.patch("mite.logoutput.time.time", return_value=0):
             output.process_message({"type": "grpc_metrics", "total_time": 0.1})
@@ -99,13 +88,13 @@ class TestBenchmarkRequestTypes:
 
     def test_core_counts_no_requests_without_plugins(self):
         with mock.patch("importlib.metadata.entry_points", return_value=[]):
-            assert RequestStatsOutput(OPTS).message_types == frozenset()
+            assert RequestStatsOutput(**OPTS).message_types == frozenset()
 
 
 def test_finagle_stats_output_lives_in_its_plugin():
     from mite_finagle.logoutput import FinagleStatsOutput
 
-    output = FinagleStatsOutput(OPTS)
+    output = FinagleStatsOutput(**OPTS)
     with mock.patch("mite.logoutput.time.time", return_value=0):
         output.process_message({"type": "finagle_metrics", "total_time": 0.1})
         output.process_message({"type": "http_metrics", "total_time": 0.1})
@@ -121,14 +110,14 @@ def test_benchmark_and_stats_agree_on_requests_and_errors():
     response_counters = [
         s for s in (*HTTP_STATS, *SELENIUM_STATS) if s.name.endswith("_response_total")
     ]
-    for message_type in RequestStatsOutput(OPTS).message_types:
+    for message_type in RequestStatsOutput(**OPTS).message_types:
         if message_type == "selenium_network_resource_metrics":
             continue  # sent by journeys themselves; no response counter
         assert any(s.matcher({"type": message_type}) for s in response_counters), message_type
 
     (error_total,) = [s for s in _MITE_STATS if s.name == "mite_journey_error_total"]
     assert all(error_total.matcher({"type": t}) for t in ERRORS)
-    output = RequestStatsOutput(OPTS)
+    output = RequestStatsOutput(**OPTS)
     for t in ERRORS:
         output.process_message({"type": t})
     assert output.error_total == len(ERRORS)
@@ -153,7 +142,7 @@ def test_request_without_total_time_is_ignored_not_raised_into_the_journey():
     # browser has no navigation timing; the benchmark has no response time
     from mite.cli.test import DirectReciever
 
-    output = RequestStatsOutput(OPTS)
+    output = RequestStatsOutput(**OPTS)
     receiver = DirectReciever()
     receiver.add_listener(output.process_message)
     with mock.patch.object(output, "_logger") as logger:
@@ -193,7 +182,7 @@ class _LessInjectedDelay(RequestStatsOutput):
 
 class TestAdjustingResponseTimes:
     def test_subclass_counts_its_own_response_time(self):
-        output = _LessInjectedDelay(OPTS)
+        output = _LessInjectedDelay(**OPTS)
         for total_time in (0.26, 0.30):
             output.process_message({**_http(total_time), "injected_delay": 0.25})
         output.process_message(_http(0.1))
@@ -202,7 +191,7 @@ class TestAdjustingResponseTimes:
 
     def test_message_is_left_for_other_processors(self):
         message = {**_http(0.26), "injected_delay": 0.25}
-        _LessInjectedDelay(OPTS).process_message(message)
+        _LessInjectedDelay(**OPTS).process_message(message)
         assert message == {**_http(0.26), "injected_delay": 0.25}
 
     def test_none_means_not_counted(self):
@@ -211,38 +200,52 @@ class TestAdjustingResponseTimes:
                 total_time = super().response_time(message)
                 return None if total_time > 1 else total_time
 
-        output = SkipSlow(OPTS)
+        output = SkipSlow(**OPTS)
         output.process_message(_http(5))
         output.process_message(_http(0.2))
         assert output._req_total == 1
 
 
-class TestChoosingTheBenchmarkStats:
-    def _receiver(self, *outputs):
-        from mite.cli.test import DirectReciever
+def _less_injected_delay_factory():
+    return _LessInjectedDelay()
 
-        receiver = DirectReciever()
-        for output in outputs:
-            receiver.add_listener(output.process_message)
-        return receiver
 
-    def test_a_subclass_is_used(self):
-        from mite.cli.test import _get_request_stats_output
+class TestReplacingTheBenchmarkStats:
+    """A --processor that's a RequestStatsOutput subclass replaces the
+    built-in one in the test commands."""
 
-        adjusted = _LessInjectedDelay(OPTS)
-        assert _get_request_stats_output(self._receiver(adjusted)) is adjusted
+    def _setup(self, *processors, benchmark='{"p90": 100}'):
+        from mite.cli.test import DirectReciever, _setup_processors
 
-    def test_none_exits_naming_subclasses_too(self):
-        from mite.cli.test import _get_request_stats_output
+        opts = {"--benchmark": benchmark, "--hide-constant-logs": True, "--processor": list(processors), "--stats-output": []}
+        return _setup_processors(DirectReciever(), opts)
 
-        with pytest.raises(SystemExit, match="RequestStatsOutput, or a subclass of it"):
-            _get_request_stats_output(self._receiver())
+    def test_built_in_without_one(self):
+        request_stats, processors = self._setup()
+        assert type(request_stats) is RequestStatsOutput
+        assert [p for p in processors if isinstance(p, RequestStatsOutput)] == [request_stats]
 
-    def test_more_than_one_exits_naming_them(self):
-        from mite.cli.test import _get_request_stats_output
+    def test_subclass_replaces_the_built_in_with_the_same_settings(self):
+        request_stats, processors = self._setup("test_benchmark_stats:_LessInjectedDelay")
+        assert type(request_stats) is _LessInjectedDelay
+        assert [p for p in processors if isinstance(p, RequestStatsOutput)] == [request_stats]
+        # given --benchmark and --hide-constant-logs, as the built-in would be
+        assert request_stats.benchmark["*"].limits["p90"] == 100
+        assert request_stats._hide_constant_logs is True
 
-        receiver = self._receiver(RequestStatsOutput(OPTS), _LessInjectedDelay(OPTS))
-        with pytest.raises(SystemExit) as exit_:
-            _get_request_stats_output(receiver)
-        assert "only one of mite.logoutput:RequestStatsOutput and its subclasses" in exit_.value.code
-        assert "mite.logoutput:RequestStatsOutput, test_benchmark_stats:_LessInjectedDelay" in exit_.value.code
+    def test_its_own_arguments_win(self):
+        request_stats, _ = self._setup("test_benchmark_stats:_LessInjectedDelay(period=5, hide_constant_logs=False)")
+        assert request_stats._period == 5
+        assert request_stats._hide_constant_logs is False
+
+    def test_only_one(self):
+        from mite.processors import ProcessorError
+
+        with pytest.raises(ProcessorError, match="only one RequestStatsOutput subclass"):
+            self._setup("test_benchmark_stats:_LessInjectedDelay", "mite.logoutput:RequestStatsOutput")
+
+    def test_a_factory_returning_one_is_an_error(self):
+        from mite.processors import ProcessorError
+
+        with pytest.raises(ProcessorError, match="name the RequestStatsOutput subclass itself"):
+            self._setup("test_benchmark_stats:_less_injected_delay_factory")

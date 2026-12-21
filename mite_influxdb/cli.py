@@ -1,22 +1,37 @@
+"""\
+Create mite's measurements in InfluxDB (influxdb init)
+
+Creates them so dashboards can be built before a test has sent any data, by
+writing one empty point for each stat.
+
+Usage:
+    mite influxdb init [options] URL...
+
+Arguments:
+    URL  An InfluxDB stats output URL, as given to --stats-output (see docs/plugins/influxdb.md)
+
+Options:
+    --stats-processors=NAMES  The plugins whose stats to create, comma separated, as for mite stats
+
+Examples:
+    mite influxdb init influxdb3://influx:8181/mite
+"""
+
 import logging
 from time import time_ns
-from mite.exceptions import InfluxConfigError
+
+from mite.cli.command import command
+from mite.cli.common import stats_processors
 from mite.stats import load_stats_entry_points
 from mite.stats_outputs import OutputURL
 
-from .common import stats_processor_filters
+from .output import InfluxConfigError, InfluxdbWriter, influxdb_backend, influxdb_init_points
 
 logger = logging.getLogger(__name__)
 
 
 def influxdb_init(opts):
-    # Deferred, a module-level import here
-    # would make every mite process pay the import
-    # cost just to register this one subcommand.
-    from mite.stats_outputs.influxdb import InfluxdbWriter, influxdb_backend, influxdb_init_points
-
-    include, exclude = stats_processor_filters(opts)
-    all_stats = load_stats_entry_points(include=include, exclude=exclude)
+    all_stats = load_stats_entry_points(include=stats_processors(opts))
     # An empty dump per stat gives each one's type and labels, so the points
     # use the same schema as real data (including custom stat types)
     dumps = [stat.aggregation_class(stat).dump() for stat in all_stats]
@@ -46,3 +61,6 @@ def influxdb_init(opts):
             writer.close()
 
     return exit_code
+
+
+main = command(__doc__)(influxdb_init)

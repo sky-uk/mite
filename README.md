@@ -62,7 +62,8 @@ docker build -t mite .
 docker run --rm -it mite sh
 ```
 
-Run `mite --help` for a full list of commands
+Run `mite --help` for the list of commands, and `mite COMMAND --help` for
+a command's options and examples, e.g. `mite scenario --help`.
 
 ### Optional install extras
 
@@ -143,8 +144,8 @@ def scenario():
 Test the journey on its own first, then run the whole scenario:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
-MITE_CONF_test_msg="Hello from mite" mite scenario test mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite scenario mite.example:scenario
 ```
 
 The full walkthrough — the journey context, custom datapools, debugging with

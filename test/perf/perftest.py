@@ -26,15 +26,16 @@ def run_test(scenario):
                 # "--log-level=DEBUG"
             )
         )
-        duplicator = psutil.Popen(("mite", "duplicator", "tcp://127.0.0.1:14303"))
+        duplicator = psutil.Popen(("mite", "duplicator", "--out-socket=tcp://127.0.0.1:14303"))
         # TODO: we should make sure that the collector has a tmpfs in RAM to
         # run in, so that disk performance doesn't get into the mix...
-        collector = psutil.Popen(("mite", "collector"))
+        # (mite receiver runs the collector by default)
+        collector = psutil.Popen(("mite", "receiver", "--in-socket=tcp://127.0.0.1:14303"))
         controller = psutil.Popen(
             (
                 "mite",
                 "controller",
-                "--spawn-rate=1000000",
+                "--tuning=spawn_rate:1000000",
                 # "--log-level=DEBUG",
                 scenario,
             )

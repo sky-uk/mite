@@ -1,14 +1,36 @@
+"""\
+Copy every message from one socket to several, so that several consumers
+(mite stats, mite receiver) each get all the runners' messages.
+
+Usage:
+    mite duplicator [options] (--out-socket=SOCKET)...
+
+Options:
+    --in-socket=SOCKET   Socket the controller and runners send messages to; binds [default: tcp://127.0.0.1:14302]
+    --out-socket=SOCKET  Socket to copy the messages to, for mite stats or mite receiver to connect to;
+                         binds. Repeatable
+
+Examples:
+    # take the runners' and controller's messages on 14302; copy them for stats and a receiver
+    mite duplicator --in-socket=tcp://0.0.0.0:14302 --out-socket=tcp://0.0.0.0:14304 --out-socket=tcp://0.0.0.0:14303
+
+Sending the process SIGUSR1 prints the next 100 messages it copies (or the
+number in MITE_DEBUG_MESSAGES_TO_DUMP, or else in the file
+/tmp/mite_messages_to_dump).
+"""
+
 import asyncio
 import contextlib
 import os
 import signal
 
 from ..utils import _msg_backend_module
+from .command import command
 
 
 def _create_duplicator(opts):
     return _msg_backend_module(opts).Duplicator(
-        opts["--message-socket"], opts["OUT_SOCKET"]
+        opts["--in-socket"], opts["--out-socket"]
     )
 
 
@@ -34,3 +56,6 @@ def duplicator(opts):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     loop.run_until_complete(duplicator.run())
+
+
+main = command(__doc__)(duplicator)

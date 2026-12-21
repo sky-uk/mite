@@ -114,15 +114,42 @@ objects.
 
 Before running the scenario, we should test the journey in isolation as
 a scenario can be made up of multiple journeys.  This can be done with
-the `mite journey test` command.  We just need to pass the name of the
+the `mite journey` command.  We just need to pass the name of the
 journey and the datapool it requires:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
 ```
 
+### How many journeys run
+
+Two options control how many journeys `mite journey` runs, and they combine:
+
+| Option | Answers | Default |
+|---|---|---|
+| `--volume=N` | how many journeys run **at once** | 1 |
+| `--runs=N` | how many run **in all**, then the test stops | until you stop it (Ctrl+C), or the datapool runs out |
+
+| Command | What runs |
+|---|---|
+| `mite journey my_tests.journeys:checkout my_tests.datapools:users` | 1 at a time, until stopped or the datapool runs out |
+| `mite journey my_tests.journeys:health_check --runs=1` | once, for a journey that takes no data |
+| `mite journey my_tests.journeys:checkout my_tests.datapools:users --runs=1` | once, with the datapool's first item |
+| `mite journey my_tests.journeys:checkout my_tests.datapools:users --volume=5` | 5 at a time, until stopped or the datapool runs out |
+| `mite journey my_tests.journeys:checkout my_tests.datapools:users --volume=5 --runs=100` | 100 in all, 5 at a time |
+
+If the datapool runs out before `--runs` is reached, the test stops then.
+A journey without a datapool is called with no data, so `--runs` is how to
+stop it without Ctrl+C. Both values must be at least 1.
+
+These are for testing one journey. A scenario sets how many of each journey
+run, and for how long, with its volume models (see {doc}`volume-model`).
+
+### Debugging a journey
+
 If something goes wrong, adding the `--debugging` flag to this command
-will drop excution into a debug session. The choice of debugger used can be
+will drop execution into a debug session; with `--runs=1`, it runs the journey
+just once. The choice of debugger used can be
 managed by setting the [`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
 before running mite. Python's built-in [pdb](https://docs.python.org/3/library/pdb.html)
 debugger is invoked by default, but this can be changed to use, say, the
@@ -146,7 +173,7 @@ In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite scenario test mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite scenario mite.example:scenario
 ```
 
 To scale this up across machines, see {doc}`design-deployment`.

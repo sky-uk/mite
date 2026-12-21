@@ -413,9 +413,9 @@ def _render_file(source_name, requests, secrets, dropped_hosts, dropped_static):
         header.append("")
     header += [
         "Run the journey once:",
-        "  mite journey test <module>:journey",
+        "  mite journey <module>:journey",
         "Run it under load (edit TARGET_TPS and DURATION_S below):",
-        "  mite scenario test <module>:scenario",
+        "  mite scenario <module>:scenario",
         "<module> is this file's name without .py; run from its directory.",
     ]
 

@@ -15,7 +15,7 @@ from .thrift import _ThriftError
 # - benchmark
 # - backport to the thrift stubs
 # - split the thrift stuff into its own file
-# - stats hooks for journey test output
+# - stats hooks for the test commands' output
 
 _TAGS = count(1)
 
