@@ -62,8 +62,8 @@ Stopping a scenario
 A scenario stops getting new journeys when its volume model or its
 datapool says it is finished.  The test ends when every scenario has
 finished and every running journey has returned.  Seeing
-``Removed scenario`` in the log is normal and does not cancel journeys
-that are running.
+a scenario ``removed from the active scenarios`` in the log is normal and
+does not cancel journeys that are running.
 
 How a scenario ends
 ~~~~~~~~~~~~~~~~~~~
@@ -104,21 +104,20 @@ Mite logs these lines at INFO level.
 
    * - Log line
      - Means
-   * - ``Removed scenario N because volume model raised StopVolumeModel``
+   * - ``Scenario N (my_first_test:journey) removed from the active scenarios because its volume model finished (StopVolumeModel).``
      - The volume model has finished. Mite will start no more journeys
        for scenario N.
-   * - ``All scenarios have been removed from scenario tracker``
-     - The last scenario was removed, after its volume model finished.
-   * - ``Removed scenario N because data pool exhausted``
+   * - ``Scenario N (my_first_test:journey) removed from the active scenarios because its datapool is exhausted (DataPoolExhausted).``
      - The scenario's datapool raised ``DataPoolExhausted``. Mite will
        start no more journeys for scenario N.
-   * - ``All scenarios removed from scenario tracker``
-     - The last scenario was removed, after its datapool ran out.
+   * - ``No active scenarios left.``
+     - The last scenario was removed. Mite starts no more journeys.
 
 "Removed" means Mite starts no more journeys for that scenario.  Running
-journeys finish, and the test is not over yet.  ``N`` is the scenario
-id, starting at 1 in the order of the scenario list, for example
-``Removed scenario 1 because volume model raised StopVolumeModel``.
+journeys finish.  The test ends when no scenario and no runner is left.
+``N`` is the scenario id, starting at 1.  The text in parentheses is the
+journey spec of the scenario, for example
+``Scenario 1 (my_first_test:journey) removed from the active scenarios because its volume model finished (StopVolumeModel).``
 
 .. note::
 

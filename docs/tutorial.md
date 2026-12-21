@@ -183,8 +183,9 @@ the necessary fixtures, run the following command:
 MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
 ```
 
-The scenario is bounded, so the run ends by itself. Seeing
-`Removed scenario` in the log is normal, see {ref}`stopping-a-scenario`.
+The scenario is bounded, so the run ends by itself. A log line
+saying a scenario was `removed from the active scenarios` is normal and not
+an error, see {ref}`stopping-a-scenario`.
 
 The run writes raw logs to `collector_data/`, which you can read with
 `mite cat collector_data/current`, and creates `recorder_data/`. Add both

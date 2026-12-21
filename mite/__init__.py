@@ -44,17 +44,18 @@ class ensure_separation_from_callable:
 
 
 def ensure_fixed_separation(separation):
-    """Context manager which will ensure calls to a callable are separated by a fixed wait time of separation value
+    """Pad the time a block takes so that it lasts at least ``separation`` seconds.
+
+    The sleep runs when the block exits and covers whatever time is left. If the
+    block already took longer, there is no pause.
 
     Args:
-        separation: integer or float value for how far to space callables
-
-    Kwargs:
-        loop: Event loop to apply the wait to, defaults to asyncio.get_event_loop()
+        separation: integer or float minimum number of seconds the block
+            lasts, counted from entering it
 
     Example usage:
     >>> async with ensure_fixed_separation(5):
-    >>>     do_something()
+    ...     await do_something()
     """
 
     def fixed_separation():
@@ -64,18 +65,23 @@ def ensure_fixed_separation(separation):
 
 
 def ensure_average_separation(mean_separation, plus_minus=None):
-    """Context manager which will ensure calls to a callable are separated by an average wait time of separation value
+    """Pad the time a block takes so that it lasts at least a randomised target.
+
+    Each use picks a target of ``mean_separation`` plus or minus a random amount.
+    The sleep runs when the block exits and covers whatever time is left. If the
+    block already took longer, there is no pause.
 
     Args:
-        separation: integer or float value for how far to space callables
+        mean_separation: integer or float average minimum number of seconds a
+            block lasts, counted from entering it
 
     Kwargs:
-        loop:       Event loop to apply the wait to, defaults to asyncio.get_event_loop()
-        plus_minus: integer or float threshold to vary the wait by
+        plus_minus: integer or float maximum variation of the target, defaults
+            to a quarter of ``mean_separation``
 
     Example usage:
-    >>> with ensure_average_separation(5):
-    >>>     do_something()
+    >>> async with ensure_average_separation(5):
+    ...     await do_something()
     """
     if plus_minus is None:
         plus_minus = mean_separation * 0.25
