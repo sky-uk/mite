@@ -36,17 +36,20 @@ RUNNER_TUNING = ("max_loop_delay", "max_journeys")
 
 
 def parse_tuning(value, keys):
-    """{key: value} from --tuning's "key=value,..." for `keys`, with the
-    defaults for those not given."""
+    """{key: value} from --tuning's "key:value,..." (as --add-to-config's
+    KEY:VALUE) for `keys`, with the defaults for those not given."""
     tuning = {key: TUNING[key][1] for key in keys}
     for item in (value or "").split(","):
         if not item:
             continue
-        key, sep, text = item.partition("=")
+        key, sep, text = item.partition(":")
+        if not sep and "=" in item:
+            key, _, text = item.partition("=")
+            raise CommandError(f"--tuning: write settings as key:value, e.g. {key}:{text}")
         if key not in keys:
             raise CommandError(f"--tuning: unknown setting {key!r}; expected one of {', '.join(keys)}")
         if not sep:
-            raise CommandError(f"--tuning: {key} needs a value, as {key}=VALUE")
+            raise CommandError(f"--tuning: {key} needs a value, as {key}:VALUE")
         type_ = TUNING[key][0]
         try:
             tuning[key] = type_(text)

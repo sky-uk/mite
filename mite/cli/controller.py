@@ -14,7 +14,7 @@ Options:
     --out-socket=SOCKET          The duplicator's in socket, to send messages to; connects [default: tcp://127.0.0.1:14302]
     --config=CONFIG_SPEC         Config loader (module:attribute) [default: mite.config:default_config_loader]
     --add-to-config=KEY:VALUE    Set a config value, in addition to the loaded config; repeatable
-    --tuning=SETTINGS            Comma separated key=value settings; see below
+    --tuning=SETTINGS            Comma separated key:value settings; see below
     --logging-webhook=URL        HTTP server to log the test's start and end to; defaults to MITE_LOGGING_URL
 
 Tuning:
@@ -27,7 +27,7 @@ Examples:
     mite controller my_tests.scenarios:checkout --controller-socket=tcp://0.0.0.0:14301 --add-to-config=scale_value:0.5
 
     # start up to 200000 journeys a second
-    mite controller my_tests.scenarios:checkout --tuning=spawn_rate=200000
+    mite controller my_tests.scenarios:checkout --tuning=spawn_rate:200000
 
 See also: mite runner --help
 """

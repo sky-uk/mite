@@ -37,7 +37,7 @@ Test options:
                                    JSON, a .json file, or a spec (module:attribute) of a dict; see below
     --hide-constant-logs           Don't log the stats every 2 seconds
     --stats-output=URL             Also send stats to the output at URL; repeatable (see mite exporter --help)
-    --tuning=SETTINGS              Comma separated key=value settings: spawn_rate, max_loop_delay,
+    --tuning=SETTINGS              Comma separated key:value settings: spawn_rate, max_loop_delay,
                                    delay_start and max_journeys (see mite controller --help and
                                    mite runner --help)
     --processor=PROCESSOR          Also pass every message to this processor; repeatable, as a test is one

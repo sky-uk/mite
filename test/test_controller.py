@@ -95,7 +95,7 @@ def test_controller_report():
     ds = DummySender()
     opts = {
         "SCENARIO_SPEC": "test_controller:dummy_scenario",
-        "--tuning": "delay_start=0,max_loop_delay=0,spawn_rate=2000",
+        "--tuning": "delay_start:0,max_loop_delay:0,spawn_rate:2000",
         "--message-backend": "ZMQ",
         "--config": "mite.config:default_config_loader",
         "--add-to-config": (),

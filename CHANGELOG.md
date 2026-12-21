@@ -360,7 +360,7 @@ Fewer options, each doing more, and help for each command.
   processors to use instead.
 - **`--tuning`** replaces `--spawn-rate`, `--max-loop-delay`,
   `--delay-start-seconds` and `--runner-max-journeys`:
-  `--tuning=spawn_rate=200000,max_journeys=500`. Each command accepts only
+  `--tuning=spawn_rate:200000,max_journeys:500`. Each command accepts only
   the keys it uses. `--min-loop-delay` is removed; it did nothing.
 - **`--in-socket` and `--out-socket`** name every component's message
   sockets: where its messages come from and where it sends them. They
@@ -500,8 +500,8 @@ Fewer options, each doing more, and help for each command.
 | a `0` percentile threshold (report only) | `null` |
 | `--stats-include-processors=mite,mite_http` | `--stats-processors=mite,mite_http` |
 | `--stats-exclude-processors=mite_kafka` | `--stats-processors=` listing the ones to use |
-| `--spawn-rate=200000 --delay-start-seconds=5` | `--tuning=spawn_rate=200000,delay_start=5` |
-| `--runner-max-journeys=500 --max-loop-delay=0.5` | `--tuning=max_journeys=500,max_loop_delay=0.5` |
+| `--spawn-rate=200000 --delay-start-seconds=5` | `--tuning=spawn_rate:200000,delay_start:5` |
+| `--runner-max-journeys=500 --max-loop-delay=0.5` | `--tuning=max_journeys:500,max_loop_delay:0.5` |
 | `--min-loop-delay=N` | remove it |
 | controller, runner, scenario/journey test: `--message-socket=S` | `--out-socket=S` |
 | `mite duplicator --message-socket=S1 S2 S3` | `mite duplicator --in-socket=S1 --out-socket=S2 --out-socket=S3` |

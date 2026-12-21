@@ -145,16 +145,17 @@ def test_tuning():
     from mite.cli.common import RUNNER_TUNING, TUNING, parse_tuning
 
     assert parse_tuning(None, TUNING) == {"spawn_rate": 1000, "max_loop_delay": 1, "delay_start": 0, "max_journeys": None}
-    assert parse_tuning("max_journeys=500,max_loop_delay=0.5", RUNNER_TUNING) == {"max_journeys": 500, "max_loop_delay": 0.5}
+    assert parse_tuning("max_journeys:500,max_loop_delay:0.5", RUNNER_TUNING) == {"max_journeys": 500, "max_loop_delay": 0.5}
 
 
 @pytest.mark.parametrize(
     "value, message",
     [
-        ("spawn_rate=10", "unknown setting 'spawn_rate'; expected one of max_loop_delay, max_journeys"),
-        ("max_journeys", "max_journeys needs a value, as max_journeys=VALUE"),
-        ("max_journeys=1.5", "max_journeys must be a whole number, got '1.5'"),
-        ("max_loop_delay=-1", "max_loop_delay must not be negative"),
+        ("spawn_rate:10", "unknown setting 'spawn_rate'; expected one of max_loop_delay, max_journeys"),
+        ("max_journeys", "max_journeys needs a value, as max_journeys:VALUE"),
+        ("max_journeys=500", "write settings as key:value, e.g. max_journeys:500"),
+        ("max_journeys:1.5", "max_journeys must be a whole number, got '1.5'"),
+        ("max_loop_delay:-1", "max_loop_delay must not be negative"),
     ],
 )
 def test_bad_tuning_is_a_one_line_error(value, message):

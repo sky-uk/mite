@@ -8,7 +8,7 @@ Usage:
 Options:
     --controller-socket=SOCKET    The controller's socket; connects [default: tcp://127.0.0.1:14301]
     --out-socket=SOCKET           The duplicator's in socket, to send messages to; connects [default: tcp://127.0.0.1:14302]
-    --tuning=SETTINGS             Comma separated key=value settings; see below
+    --tuning=SETTINGS             Comma separated key:value settings; see below
     --debugging                   Drop into the debugger (pdb) when a journey fails
 
 Tuning:
@@ -20,7 +20,7 @@ Examples:
     mite runner --controller-socket=tcp://10.11.12.13:14301 --out-socket=tcp://10.11.12.14:14302
 
     # run at most 500 journeys at once
-    mite runner --controller-socket=tcp://10.11.12.13:14301 --tuning=max_journeys=500
+    mite runner --controller-socket=tcp://10.11.12.13:14301 --tuning=max_journeys:500
 
 See also: mite controller --help
 """
