@@ -1,6 +1,8 @@
 """
 Mite Playwright - Simple async wrapper with automatic navigation metrics
 """
+
+import inspect
 import logging
 from functools import wraps
 
@@ -26,38 +28,85 @@ class PlaywrightWrapper:
         """Intercept all attribute access"""
         attr = getattr(self._wrapped, name)
 
-        # Wrap callables, wrap objects that have methods, return primitives as-is
-        return (
-            self._wrap_method(attr)
-            if callable(attr)
-            else PlaywrightWrapper(attr, self._context)
-            if hasattr(attr, "__dict__")
-            else attr
-        )
+        if callable(attr):
+            return self._wrap_method(attr)
+        if inspect.isawaitable(attr):
+            # expect_* event info exposes its result as an awaitable
+            # property, so ``await info.value`` must yield a wrapped object
+            return self._wrap_awaitable(attr)
+        return self._wrap_result(attr)
+
+    # Special methods are looked up on the type, so __getattr__ never sees
+    # them and ``async with page.expect_download()`` needs explicit hooks.
+    async def __aenter__(self):
+        entered = await self._wrapped.__aenter__()
+        return self._wrap_result(entered)
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return await self._wrapped.__aexit__(exc_type, exc, tb)
+
+    async def _wrap_awaitable(self, awaitable):
+        return self._wrap_result(await awaitable)
 
     def _wrap_method(self, method):
-        """Wrap a method with error handling and metrics"""
+        """Wrap a method with error handling and metrics.
+
+        Playwright mixes coroutine methods (page.goto, locator.click)
+        with plain ones that return a Locator or Page synchronously
+        (page.locator, get_by_role, .first). The wrapper must stay
+        synchronous for the latter, or ``page.locator(...).click()``
+        would try to await a Locator and chains would break.
+        """
+
+        def report_error(exc):
+            self._context.send(
+                PLAYWRIGHT_ERROR,
+                method=getattr(method, "__name__", repr(method)),
+                error=str(exc),
+            )
+
+        async def finish_async(awaitable):
+            try:
+                result = await awaitable
+                # Only here: a response comes from an awaited call, and
+                # sync results are never responses, so each response is
+                # counted exactly once.
+                if (
+                    result
+                    and hasattr(result, "request")
+                    and hasattr(result, "status")
+                ):
+                    await collect_metrics(result, self._context)
+            except Exception as e:
+                report_error(e)
+                raise
+            return self._wrap_result(result)
 
         @wraps(method)
-        async def async_wrapper(*args, **kwargs):
+        def wrapper(*args, **kwargs):
             try:
-                result = await method(*args, **kwargs)
-
-                # Send metrics for any method that returns a response object
-                if result and hasattr(result, "request") and hasattr(result, "status"):
-                    await collect_metrics(result, self._context)
-
-                # Wrap result if it has methods (likely a complex object)
-                if hasattr(result, "__dict__"):
-                    return PlaywrightWrapper(result, self._context)
-                return result
+                result = method(*args, **kwargs)
             except Exception as e:
-                self._context.send(
-                    PLAYWRIGHT_ERROR, method=method.__name__, error=str(e)
-                )
+                report_error(e)
                 raise
+            if inspect.isawaitable(result):
+                return finish_async(result)
+            return self._wrap_result(result)
 
-        return async_wrapper
+        return wrapper
+
+    def _wrap_result(self, result):
+        """Keep returned Playwright objects inside the wrapper."""
+        # Already-wrapped objects must not be wrapped twice
+        if isinstance(result, PlaywrightWrapper):
+            return result
+        # Collections such as page.context.pages or locator.all() hold
+        # Pages/Locators that would otherwise escape the wrapper
+        if type(result) in (list, tuple):
+            return type(result)(self._wrap_result(item) for item in result)
+        if hasattr(result, "__dict__"):
+            return PlaywrightWrapper(result, self._context)
+        return result
 
 
 async def collect_metrics(response, context):
@@ -94,7 +143,8 @@ async def collect_metrics(response, context):
                     "dns_lookup_time": (dns_end - dns_start) / 1000,
                     "tcp_time": tcp_time,
                     "tls_time": tls_time,
-                    "time_to_first_byte": (response_start - request_start) / 1000,
+                    "time_to_first_byte": (response_start - request_start)
+                    / 1000,
                     "time_to_last_byte": (response_end - request_start) / 1000,
                     "total_time": (response_end - request_start) / 1000,
                     # Request/Response timing - converted to seconds
@@ -106,7 +156,9 @@ async def collect_metrics(response, context):
 
         # Add response size
         content_length = response.headers.get("content-length", "0")
-        metrics["response_size"] = int(content_length) if content_length.isdigit() else 0
+        metrics["response_size"] = (
+            int(content_length) if content_length.isdigit() else 0
+        )
 
         context.send(PLAYWRIGHT_PAGE_LOAD_METRICS, **metrics)
 

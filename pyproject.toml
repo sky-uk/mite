@@ -373,6 +373,7 @@ python_functions = ["test_*"]
 addopts = "--cov"
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "playwright: needs the playwright package and a browser (deselect with '-m \"not playwright\"')",
 ]
 
 [tool.coverage.run]
