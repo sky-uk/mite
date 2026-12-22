@@ -3,12 +3,18 @@ from collections import deque
 
 import boto3
 
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import (
+    RECYCLABLE_EMPTIED_MESSAGE,
+    DataPool,
+    DataPoolExhausted,
+    DataPoolItem,
+    UnexpectedDataPoolExhausted,
+)
 
 logger = logging.getLogger(__name__)
 
 
-class S3IterableDataPool:
+class S3IterableDataPool(DataPool):
     def __init__(
         self,
         bucket_name,
@@ -95,7 +101,7 @@ class S3RecyclableIterableDataPool(S3IterableDataPool):
 
             return DataPoolItem(item_id, data)
         else:
-            raise Exception("Recyclable iterable datapool was emptied!")
+            raise UnexpectedDataPoolExhausted(RECYCLABLE_EMPTIED_MESSAGE)
 
     async def checkin(self, item_id):
         if self._available is None:

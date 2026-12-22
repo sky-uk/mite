@@ -30,7 +30,7 @@ and takes only the context.
 
 ## The core datapools
 
-All of these live in `mite.datapools`.
+All of these live in `mite.datapools` and subclass `DataPool`.
 
 `IterableDataPool`
 : Wraps an iterable and hands out each item once.  When the data runs
@@ -42,8 +42,9 @@ All of these live in `mite.datapools`.
 
 ```{warning}
 If every item of a `RecyclableIterableDataPool` is checked out,
-`checkout` raises a plain `Exception`, not `DataPoolExhausted`. Mite does
-not catch it, so `mite scenario test` ends with a traceback.
+`checkout` raises `UnexpectedDataPoolExhausted`. Mite does not catch it,
+so `mite scenario test` ends with a traceback.
+Use a datapool with at least as many items as journeys running at once.
 ```
 
 `SingleRunDataPool(data_item)`
@@ -139,8 +140,9 @@ scenario the same way as a directly constructed pool, and
 
 ## Writing your own
 
-A datapool is an object with two async methods, `checkin` and `checkout`.
-Mite calls them like this:
+A datapool is any object with two async methods. Subclass `DataPool`
+from `mite.datapools` and fill in both, or write the same two methods on
+your own class. Inheriting is optional. Mite calls the methods like this:
 
 | Method | Mite calls it with | Returns | Raises |
 | --- | --- | --- | --- |
@@ -153,16 +155,19 @@ Mite calls them like this:
 - Import `DataPoolItem` and `DataPoolExhausted` from `mite.datapools`.
 - `DataPoolExhausted` ends the scenario. It is a `BaseException`, so an
   `except Exception` in your pool does not catch it.
+- A recyclable pool that runs out should raise `UnexpectedDataPoolExhausted`,
+  imported from `mite.datapools`, so the run fails with a traceback instead of
+  ending the scenario quietly.
 - Mite calls `checkin` when the journey that used the item has finished.
   Mite skips it if the scenario has been removed by then.
 
 This skeleton shows where each part goes:
 
 ```python
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import DataPool, DataPoolExhausted, DataPoolItem
 
 
-class MyDataPool:
+class MyDataPool(DataPool):
     async def checkout(self, config):
         """Return a DataPoolItem(id, data), where data is a tuple."""
         # Return DataPoolItem(...) while you have data.
@@ -170,7 +175,7 @@ class MyDataPool:
         raise NotImplementedError
 
     async def checkin(self, item_id):
-        """Take back the item with this id. Return nothing."""
+        """Take back the item with this id."""
         raise NotImplementedError
 ```
 

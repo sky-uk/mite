@@ -4,7 +4,13 @@ from collections import deque
 
 from sqlalchemy import text
 
-from mite.datapools import DataPoolExhausted, DataPoolItem
+from mite.datapools import (
+    RECYCLABLE_EMPTIED_MESSAGE,
+    DataPool,
+    DataPoolExhausted,
+    DataPoolItem,
+    UnexpectedDataPoolExhausted,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +22,7 @@ warnings.warn(
 )
 
 
-class DBIterableDataPool:
+class DBIterableDataPool(DataPool):
     def __init__(
         self,
         db_engine,
@@ -95,7 +101,7 @@ class DBRecyclableIterableDataPool(DBIterableDataPool):
             row = self._data[item_id][1]
             return DataPoolItem(item_id, row)
         else:
-            raise DataPoolExhausted("Recyclable iterable datapool was emptied!")
+            raise UnexpectedDataPoolExhausted(RECYCLABLE_EMPTIED_MESSAGE)
 
     async def checkin(self, item_id):
         if item_id in self._checked_out:

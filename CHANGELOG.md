@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.2.0
+
+### Added
+- `mite.datapools.DataPool`, an abstract base class that defines the
+  datapool interface with the methods `checkout` and `checkin`. Core, S3 and
+  DB datapools inherit from it. Inheriting is optional for custom datapools.
+- `mite.datapools.UnexpectedDataPoolExhausted`, an `Exception` that Mite
+  does not catch.
+
+### Changed
+- `RecyclableIterableDataPool`, `S3RecyclableIterableDataPool` and
+  `DBRecyclableIterableDataPool` raise `UnexpectedDataPoolExhausted` when
+  every item is checked out. The core and S3 pools previously raised a plain
+  `Exception`. The DB pool raised `DataPoolExhausted`, which silently removed
+  the scenario.
+
 ## 3.1.1
 
 ### Changed

@@ -36,6 +36,10 @@ Core implementation containing:
 - `DBRecyclableIterableDataPool`: Load data once, reuse infinitely
 - Memory protection with `max_size` parameter to prevent OOM with large datasets
 
+Both classes subclass `mite.datapools.DataPool`.
+`DBRecyclableIterableDataPool` raises `UnexpectedDataPoolExhausted` when
+every item is checked out.
+
 ### `mite_db_example.py`
 
 Working example showing:
