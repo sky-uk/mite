@@ -1,5 +1,10 @@
 # Record and replay a browser journey
 
+```{note}
+The HAR converter gets a substantial upgrade in Mite v4. This page
+describes the current version.
+```
+
 You can turn a journey you click through in Chrome into a mite test
 without writing Python. You record the journey, convert it with
 `mite har`, set any credentials, and run it.

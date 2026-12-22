@@ -39,21 +39,54 @@ Bug reports, questions and pull requests are welcome. See
 for the workflow, coding standards, and how to reach the maintainers.
 
 
+.. admonition:: Which page do I need?
+   :class: tip
+
+   * New to Mite? Start with :doc:`tutorial`.
+   * Why did my test stop? Read :ref:`stopping-a-scenario` in
+     :doc:`volume-model`.
+   * Choosing test data? Read :doc:`datapools`.
+   * Pacing a journey? Read :doc:`pacing`.
+   * Passing settings into journeys? Read :doc:`config`.
+   * Recording browser traffic? Read :doc:`har`.
+   * Using Mite as a CI pass/fail check? Read :doc:`benchmark`.
+   * Skip Operating and reference until you deploy or operate a
+     distributed run.
+
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :caption: Getting started
 
    tutorial
-   components
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Next steps
+
+   datapools
+   volume-model
+   pacing
+   config
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Guides
+
    journeys
    har
    volume-model
    config
    environment
    benchmark
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Operating and reference
+
+   components
    design-deployment
-   prometheus
    stats
+   prometheus
    otel
    plugins/index
 
