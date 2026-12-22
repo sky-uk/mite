@@ -7,6 +7,7 @@
 | Journeys keep running for longer than the data lasts, and items can be reused | `RecyclableIterableDataPool` |
 | Every item is used exactly once, for example to create an exact number of users | `IterableDataPool` |
 | The journey needs data for a single run only | `SingleRunDataPool` |
+| Stop after a set number of journeys, with data from another datapool or with none | `LimitedDataPool` |
 | The journey needs no data | `None` |
 | Logic that the other datapools do not cover | [Write your own](#writing-your-own) |
 
@@ -43,7 +44,7 @@ All of these live in `mite.datapools` and subclass `DataPool`.
 ```{warning}
 If every item of a `RecyclableIterableDataPool` is checked out,
 `checkout` raises `UnexpectedDataPoolExhausted`. Mite does not catch it,
-so `mite scenario test` ends with a traceback.
+so `mite scenario` ends with a traceback.
 Use a datapool with at least as many items as journeys running at once.
 ```
 
@@ -51,10 +52,11 @@ Use a datapool with at least as many items as journeys running at once.
 : Hands out one item, `(data_item,)`, exactly once, then raises
   `DataPoolExhausted`.  `checkin` does nothing.
 
-`SingleRunDataPoolWrapper(data_pool)`
-: Performs one `checkout` on the wrapped pool, then raises
-  `DataPoolExhausted`.  Its `checkin` does nothing and does not forward
-  to the wrapped pool.  `mite journey run` uses it.
+`LimitedDataPool(runs, data_pool=None)`
+: Hands out at most `runs` items, then raises `DataPoolExhausted`. The
+  items come from `data_pool`. Without one, they carry no data, so the
+  journey is called with no arguments. `checkin` passes on to `data_pool`.
+  `mite journey --runs` uses it.
 
 When a scenario's datapool raises `DataPoolExhausted`, Mite stops the
 scenario. See {ref}`stopping-a-scenario` for what that means and what the

@@ -82,12 +82,13 @@ How a scenario ends
        ``lambda start, end: 10`` never stops.
    * - Datapool
      - Use ``IterableDataPool``, ``SingleRunDataPool`` or
-       ``SingleRunDataPoolWrapper``.  See :doc:`datapools`.
+       ``LimitedDataPool``.  See :doc:`datapools`.
      - The pool has no data left and raises ``DataPoolExhausted``.
    * - ``oneshot_vm``
      - Use ``oneshot_vm(...)`` as the volume model.
      - It returns 1 once and then raises ``StopVolumeModel``.
-       ``mite journey run`` uses it.  See :ref:`oneshot-vm`.
+       ``mite journey`` doesn't use it.  ``--runs`` stops a journey with
+       ``LimitedDataPool``.  See :ref:`oneshot-vm`.
 
 A scenario is removed for one of two causes, ``StopVolumeModel`` or
 ``DataPoolExhausted``.  ``oneshot_vm`` ends a scenario by raising
@@ -144,7 +145,5 @@ volume model that runs one journey.
 - With ``stop_scenario=True`` it raises on any call that is not the one
   returning 1, including calls before ``when``.
 - For exactly one journey, combine it with a single-run datapool.
-- ``mite journey run`` does this.  It uses
-  ``oneshot_vm(stop_scenario=True)`` with the datapool you give it
-  wrapped in ``SingleRunDataPoolWrapper``, or no datapool if you give
-  none.
+- ``mite journey`` does not use it.  ``--runs=1`` wraps the datapool you
+  give it in ``LimitedDataPool``, or uses no data if you give none.

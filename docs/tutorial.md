@@ -144,7 +144,7 @@ the `mite journey` command.  We just need to pass the name of the
 journey and the datapool it requires:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey test my_first_test:journey my_first_test:datapool
+MITE_CONF_test_msg="Hello from mite" mite journey my_first_test:journey my_first_test:datapool
 ```
 
 Run these from the directory containing `my_first_test.py`. Mite
@@ -152,8 +152,9 @@ imports the module from the current directory, so `PYTHONPATH=.` is not
 needed.
 
 ```{note}
-`journey test` runs until you press Ctrl-C. It uses `--volume`, not your
-volume model. A `KeyboardInterrupt` traceback on exit is expected.
+`mite journey` runs until you press Ctrl-C or the datapool runs out. It
+uses `--volume`, not your volume model. A `KeyboardInterrupt` traceback on
+exit is expected.
 ```
 
 ### How many journeys run
@@ -185,8 +186,6 @@ run, and for how long, with its volume models (see {doc}`volume-model`).
 If something goes wrong, adding the `--debugging` flag to this command
 will drop execution into a debug session; with `--runs=1`, it runs the journey
 just once. The choice of debugger used can be
-managed by setting the [`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
-will drop execution into a debug session. The choice of debugger used can be
 managed by setting the
 [`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
 before running mite. Python's built-in [pdb](https://docs.python.org/3/library/pdb.html)
@@ -211,16 +210,18 @@ In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
+MITE_CONF_test_msg="Hello from mite" mite scenario my_first_test:scenario
 ```
 
 The scenario is bounded, so the run ends by itself. A log line
 saying a scenario was `removed from the active scenarios` is normal and not
 an error, see {ref}`stopping-a-scenario`.
 
-The run writes raw logs to `collector_data/`, which you can read with
-`mite cat collector_data/current`, and creates `recorder_data/`. Add both
-folders to your `.gitignore`, see {ref}`collector-component`.
+The run prints its results to the terminal and writes no files. To keep the
+raw messages, add
+`--processor=mite.processors.collector:Collector`, which writes
+`collector_data/` for `mite cat collector_data/current`. Add that folder to
+your `.gitignore`, see {ref}`collector-component`.
 
 To scale this up across machines, see {doc}`design-deployment`.
 

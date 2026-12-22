@@ -27,6 +27,7 @@ RECYCLABLE_EMPTIED_MESSAGE = (
     "so use a datapool with at least as many items as journeys running at once."
 )
 
+
 class DataPool(ABC):
     """Base class for datapools.
 
@@ -127,7 +128,7 @@ class SingleRunDataPool(DataPool):
         raise DataPoolExhausted()
 
 
-class LimitedDataPool:
+class LimitedDataPool(DataPool):
     """A datapool that hands out at most `runs` items, then is exhausted,
     which ends the scenario: from `data_pool`, or without one, items with
     no data (so the journey is called with no arguments). Check-ins are

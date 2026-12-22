@@ -116,6 +116,8 @@ mite has one processor of its own, the collector.  Plugins can provide
 others, which are used the same way: ``mite_recorder`` keeps the test data
 that data creation journeys create (see :doc:`plugins/recorder`).
 
+.. _collector-component:
+
 Collector
 ~~~~~~~~~
 
