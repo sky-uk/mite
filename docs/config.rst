@@ -11,14 +11,10 @@ Managing configuration in this way, rather than as values in python
 files, has several advantages:
 
 - It is easy to parameterize tests for different environments
-- Sensitive data (IP addresses, passwords) can be stored separately from
-  test journey code and encrypted (we use `git-crypt`_ for this purpose
-  in a dedicated journeys-and-scenarios repository at Sky, where our
-  tests need to use auth credentials to talk to some of the endpoints we
-  test).
+- Sensitive data, such as IP addresses and passwords, stays out of the
+  test journey code.
 - The configuration can be dynamically modified by scenario functions
 
-.. _git-crypt: https://github.com/AGWA/git-crypt
 
 There are several ways to provide configuration values to mite when it
 is invoked, which are explained in the following sections
@@ -65,11 +61,11 @@ Some of what this functionality accomplishes could be duplicated by the
 callable-returning-dictionary config method above.  However, there are
 advantages to the redundancy.  We have tended to use the
 callable-returning-dictionary method for storing configuration related
-to the system under test (including sensitive information that is
-encrypted).  We use the dynamic setting of config in the scenario
+to the system under test, including sensitive values that come from the
+secret manager.  We use the dynamic setting of config in the scenario
 function to set config values that are related to the load profile of
 the test.  The latter information is more logically placed in the
 scenario function (which also manages the load profile in other ways,
-such as through the volume model).  It also brings the benefit of not
-being encrypted, so that this code can benefit from the full versioning
-capabilities of our SCM.
+such as through the volume model).  Those values are not secret, so they
+can live in the repository with the test code and get full versioning
+from our SCM.

@@ -1,4 +1,5 @@
 import logging
+from abc import ABC, abstractmethod
 from collections import deque, namedtuple
 from itertools import count
 
@@ -12,7 +13,52 @@ class DataPoolExhausted(BaseException):
     pass
 
 
-class RecyclableIterableDataPool:
+class UnexpectedDataPoolExhausted(Exception):
+    """Raised by a recyclable datapool when every item is checked out.
+
+    This means the datapool has fewer items than journeys running at
+    once. Mite does not catch it, so the run fails. It does not subclass
+    `DataPoolExhausted`, which would silently remove the scenario.
+    """
+
+
+RECYCLABLE_EMPTIED_MESSAGE = (
+    "Recyclable iterable datapool was emptied! Every item is checked out, "
+    "so use a datapool with at least as many items as journeys running at once."
+)
+
+class DataPool(ABC):
+    """Base class for datapools.
+
+    A datapool supplies one item of test data each time a journey
+    starts. Subclass it and fill in `checkout` and `checkin`.
+
+    Mite calls `checkout` with the keyword `config=`, so keep that
+    parameter name. The `data` of the returned `DataPoolItem` must be a
+    tuple, because Mite unpacks it into the journey's arguments.
+    Raising `DataPoolExhausted` from `checkout` ends the scenario. A
+    recyclable datapool that runs out should raise
+    `UnexpectedDataPoolExhausted` instead, so the run fails.
+
+    Mite calls `checkin` with the item's id when the journey that used
+    the item has finished. Mite skips the call if the scenario is no
+    longer registered with the scenario manager.
+
+    Inheriting from this class is optional. Mite does not check the
+    type of a datapool, so any object with these two async methods
+    works.
+    """
+
+    @abstractmethod
+    async def checkout(self, config) -> DataPoolItem:
+        """Return the next `DataPoolItem`, or raise `DataPoolExhausted`."""
+
+    @abstractmethod
+    async def checkin(self, item_id):
+        """Take back the item with this id."""
+
+
+class RecyclableIterableDataPool(DataPool):
     def __init__(self, iterable):
         self._data = iterable
         self._initialized = False
@@ -31,7 +77,7 @@ class RecyclableIterableDataPool:
             item_id = self._available.popleft()
             return DataPoolItem(item_id, self._data[item_id])
         else:
-            raise Exception("Recyclable iterable datapool was emptied!")
+            raise UnexpectedDataPoolExhausted(RECYCLABLE_EMPTIED_MESSAGE)
 
     async def checkin(self, item_id):
         if self._available is None:
@@ -43,7 +89,7 @@ class RecyclableIterableDataPool:
         self._available.append(item_id)
 
 
-class IterableDataPool:
+class IterableDataPool(DataPool):
     def __init__(self, iterable):
         self._iter = enumerate(iterable, 1)
 
@@ -66,7 +112,7 @@ def recyclable_iterable_datapool(fn):
     return RecyclableIterableDataPool(fn())
 
 
-class SingleRunDataPool:
+class SingleRunDataPool(DataPool):
     def __init__(self, data_item):
         self.has_ran = False
         self.data_item = data_item

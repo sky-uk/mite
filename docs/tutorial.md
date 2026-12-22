@@ -1,8 +1,14 @@
 # Your first scenario
 
-Scenarios are a combination of 3 things, a set of journeys to run, a
-datapool to provide test data for the journey (if applicable), and a
-volume model.
+This page builds and runs one small test, `my_first_test.py`. A scenario
+has three parts:
+
+- A journey is an async Python function that does the work of the test.
+- A datapool hands each journey one item of test data.
+- A volume model says how many journeys should be running at a time.
+
+Save the pieces together in one file. The complete file is at the end of
+the Scenario section.
 
 ## Journeys
 
@@ -44,46 +50,40 @@ that config value is sent to the log collector with
 
 ## Datapools
 
-To feed data into your test journey, you'll need a datapool. Several of
-these are already provided in mite and usually read data in from an
-iterable. To specify a custom datapool implementation, you simply need a
-class that implements a `checkin` method which adds data to the pool and
-a `checkout` method which removes data from the pool to be used by
-journeys.
-
-For the above journey, which expects two arguments, we will show an
-example of the RecyclableIterableDataPool.
+To feed data into your test journey, you'll need a datapool, an object
+that hands out one item of test data per journey. The journey above
+expects two arguments, so each item is a tuple of two numbers. We use a
+`RecyclableIterableDataPool`. It hands items out and takes them back
+when the journey finishes.
 
 ```python
 from mite.datapools import RecyclableIterableDataPool
 
-datapool = RecyclableIterableDataPool([(i, i+2) for i in range(5000)])
+datapool = RecyclableIterableDataPool([(i, i + 2) for i in range(5000)])
 ```
 
-This pool will share data out to runners and check it back in when the
-runners are done with that block of data.  In this case it cycles
-through a list of tuples which each contain two integers.
-
-For the decorator forms of this and the other datapool types, see
-{doc}`journeys`.
+{doc}`datapools` covers the other datapool types, the decorator forms,
+and how to write your own.
 
 ## Volume model
 
-A volume model defines how many instances of the journey should be ran
-within a window of time.  The window is definied as a start and an end
-time (measured in seconds since the beginning of the test), which will be
-fed to the model by the framework.  This allows complex calculations to
-specify the current volume based on the current time.  The volume model
-can also raise `StopVolumeModel` to inform mite that the load injection
-should stop for a given journey.  For this example we'll use a simple
-volume model which merely runs ten journeys simultaneously, forever.
+A volume model is a function that takes a start and end time in seconds
+and returns how many journeys should be running. Mite calls it once per
+period, one second by default.
+
+`mite.volume_model` has ready-made volume models. `Constant(tps=1,
+duration=5)` keeps one journey running for five seconds, then stops.
+Despite its name, `tps` is the number of journeys running at once, not a
+rate.
 
 ```python
-volumemodel = lambda start, end: 10
+from mite.volume_model import Constant
+
+volumemodel = Constant(tps=1, duration=5)
 ```
 
-Mite also provides a small DSL for building more realistic volume
-models; see {doc}`volume-model`.
+A plain function such as `lambda start, end: 10` never stops by itself.
+{doc}`volume-model` describes the full DSL and how scenarios end.
 
 ## Scenario
 
@@ -94,7 +94,7 @@ a list of triplets of (journey name, datapool, volumemodel).
 ```python
 def scenario():
     return [
-        ['mite.example:journey', datapool, volumemodel],
+        ['my_first_test:journey', datapool, volumemodel],
     ]
 ```
 
@@ -110,6 +110,32 @@ The volume model and data pool, on the other hand, are only used in the
 python process where the scenario function runs.  They are both python
 objects.
 
+Putting it together, `my_first_test.py` is:
+
+```python
+import asyncio
+
+from mite.datapools import RecyclableIterableDataPool
+from mite.volume_model import Constant
+
+
+async def journey(ctx, arg1, arg2):
+    async with ctx.transaction('test1'):
+        ctx.send('test_message', content=ctx.config.get('test_msg', 'Not set'), sum=arg1 + arg2)
+        await asyncio.sleep(0.5)
+
+
+datapool = RecyclableIterableDataPool([(i, i + 2) for i in range(5000)])
+
+volumemodel = Constant(tps=1, duration=5)
+
+
+def scenario():
+    return [
+        ['my_first_test:journey', datapool, volumemodel],
+    ]
+```
+
 ## Testing the journey
 
 Before running the scenario, we should test the journey in isolation as
@@ -118,7 +144,16 @@ the `mite journey` command.  We just need to pass the name of the
 journey and the datapool it requires:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite journey mite.example:journey mite.example:datapool
+MITE_CONF_test_msg="Hello from mite" mite journey test my_first_test:journey my_first_test:datapool
+```
+
+Run these from the directory containing `my_first_test.py`. Mite
+imports the module from the current directory, so `PYTHONPATH=.` is not
+needed.
+
+```{note}
+`journey test` runs until you press Ctrl-C. It uses `--volume`, not your
+volume model. A `KeyboardInterrupt` traceback on exit is expected.
 ```
 
 ### How many journeys run
@@ -151,6 +186,9 @@ If something goes wrong, adding the `--debugging` flag to this command
 will drop execution into a debug session; with `--runs=1`, it runs the journey
 just once. The choice of debugger used can be
 managed by setting the [`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
+will drop execution into a debug session. The choice of debugger used can be
+managed by setting the
+[`PYTHONBREAKPOINT` environment variable](https://www.python.org/dev/peps/pep-0553/#environment-variable)
 before running mite. Python's built-in [pdb](https://docs.python.org/3/library/pdb.html)
 debugger is invoked by default, but this can be changed to use, say, the
 [ipdb debugger](https://github.com/gotcha/ipdb):
@@ -173,10 +211,25 @@ In order to run the finished scenario locally, which will include all
 the necessary fixtures, run the following command:
 
 ```sh
-MITE_CONF_test_msg="Hello from mite" mite scenario mite.example:scenario
+MITE_CONF_test_msg="Hello from mite" mite scenario test my_first_test:scenario
 ```
+
+The scenario is bounded, so the run ends by itself. A log line
+saying a scenario was `removed from the active scenarios` is normal and not
+an error, see {ref}`stopping-a-scenario`.
+
+The run writes raw logs to `collector_data/`, which you can read with
+`mite cat collector_data/current`, and creates `recorder_data/`. Add both
+folders to your `.gitignore`, see {ref}`collector-component`.
 
 To scale this up across machines, see {doc}`design-deployment`.
 
 To use a run as a pass/fail check with a summary report, for example in
 CI, see {doc}`benchmark`.
+
+## Next steps
+
+- {doc}`datapools` lists the datapool types and what they do when empty.
+- {doc}`volume-model` explains shaping load and stopping a scenario.
+- {doc}`pacing` shows how to control how often each journey repeats.
+- {doc}`config` describes how to supply configuration to journeys.

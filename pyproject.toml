@@ -63,9 +63,10 @@ influxdb = [
 # covers runtime plugin extras; this is a build-time-only dependency set.
 # myst-parser is required because docs/ mixes .rst and .md sources.
 docs = [
-    "sphinx",
-    "myst-parser",
+    "sphinx<7.2",
+    "myst-parser<3",
     "furo",
+    "sphinx-multiversion",
 ]
 
 # Optional integration extras. Load-bearing as of 4.0.0: the packages listed
@@ -235,9 +236,10 @@ format-mite = [
 # cannot be installed by hatch.
 detached = true
 dependencies = [
-    "sphinx",
-    "myst-parser",
+    "sphinx<7.2",
+    "myst-parser<3",
     "furo",
+    "sphinx-multiversion",
 ]
 
 [tool.hatch.envs.docs.scripts]
@@ -246,6 +248,7 @@ dependencies = [
 # makes the build depend on network access, because sphinx.ext.intersphinx
 # fetches the Python inventory from docs.python.org at build time.
 build = "sphinx-build -W -b html docs docs/_build/html"
+build-multiversion = "sphinx-multiversion docs docs/_build/multiversion && cp docs/redirect.html docs/_build/multiversion/index.html"
 clean = "rm -rf docs/_build"
 
 [tool.hatch.envs.release]

@@ -91,7 +91,7 @@ async def run_single_journey(config, journey, datapool=None):
     ctx = Context(_send, config)
 
     if datapool is not None:
-        dpi = await datapool.checkout()
+        dpi = await datapool.checkout(config=config)
         result = await journey(ctx, *dpi.data)
     else:
         result = await journey(ctx)

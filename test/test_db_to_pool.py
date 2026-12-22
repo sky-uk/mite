@@ -4,8 +4,10 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy import create_engine
 
+from mite.datapools import RECYCLABLE_EMPTIED_MESSAGE
 from mite_db_datapool.db_to_pool import (
     DataPoolExhausted,
+    UnexpectedDataPoolExhausted,
     DBIterableDataPool,
     DBRecyclableIterableDataPool,
 )
@@ -154,3 +156,19 @@ async def test_recyclable_with_max_size(setup_large_test_db):
 
     await recycle_pool.checkin(item.id)
     assert len(recycle_pool._available) == 2
+
+
+@pytest.mark.asyncio
+async def test_recyclable_raises_unexpectedly_exhausted(setup_test_db):
+    """Test recyclable pool fails the run instead of removing the scenario"""
+    recycle_pool = DBRecyclableIterableDataPool(
+        setup_test_db, "SELECT * FROM test_table", preload_minimum=3
+    )
+    for _ in range(3):
+        await recycle_pool.checkout(config={})
+
+    with pytest.raises(UnexpectedDataPoolExhausted) as excinfo:
+        await recycle_pool.checkout(config={})
+
+    assert str(excinfo.value) == RECYCLABLE_EMPTIED_MESSAGE
+    assert not isinstance(excinfo.value, DataPoolExhausted)
