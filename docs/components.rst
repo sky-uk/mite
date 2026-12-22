@@ -102,7 +102,7 @@ start the collector with ``--collector-use-json``, it writes JSON lines
 instead of msgpack, so you do not need ``mite cat`` for those files.
 JSON lines take more disk space than msgpack.  For the log lines of the
 tutorial scenario, the JSON version was about 40% larger.  The
-difference adds up on long or high-volume runs, so keep the default
+extra disk space grows with run length and log volume, so keep the default
 msgpack unless you need to read the files without ``mite cat``.
 
 .. warning::

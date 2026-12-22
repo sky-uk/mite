@@ -43,15 +43,15 @@ helper takes `plus_minus`.
 Use `ensure_fixed_separation` when you want a synchronised burst. Also use
 it when each journey runs at a low rate, for example with a separation of
 60 seconds. The controller starts journeys in batches. Journeys that start
-together stay in step when every pass has the same target. That is what
+together stay in step when every pass has the same target, which is what
 you want for a burst. At a low rate `ensure_average_separation` would
-add a large swing. With a mean of 60 seconds, its default `plus_minus`
+add large variation. With a mean of 60 seconds, its default `plus_minus`
 moves each pass by up to 15 seconds. With few journeys running, nothing
-averages that swing out.
+averages that variation out.
 
-Use `ensure_average_separation` at higher rates. Each journey draws its
-jitter independently. The jitter averages out in the overall rate. It
-also spreads the journeys over time instead of letting them move in step.
+Use `ensure_average_separation` at higher rates. The jitter averages out
+in the overall rate. Because each journey draws its jitter independently,
+the journeys also spread out over time instead of moving in step.
 
 ```{tip}
 At a low rate, the default `plus_minus` of `ensure_average_separation`

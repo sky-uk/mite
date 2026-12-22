@@ -67,5 +67,5 @@ function to set config values that are related to the load profile of
 the test.  The latter information is more logically placed in the
 scenario function (which also manages the load profile in other ways,
 such as through the volume model).  Those values are not secret, so they
-can live in the repository with the test code and benefit from the full
-versioning capabilities of our SCM.
+can live in the repository with the test code and get full versioning
+from our SCM.

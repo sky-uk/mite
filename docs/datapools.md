@@ -8,7 +8,7 @@
 | Every item is used exactly once, for example to create an exact number of users | `IterableDataPool` |
 | The journey needs data for a single run only | `SingleRunDataPool` |
 | The journey needs no data | `None` |
-| For more complex logics | [Write your own](#writing-your-own) |
+| Logic that the other datapools do not cover | [Write your own](#writing-your-own) |
 
 ## How a datapool works
 
@@ -17,8 +17,9 @@ Mite returns the item when the journey finishes. Mite ships four
 datapools in `mite.datapools`, described below, and you can write your
 own.
 
-The core datapools cover the common cases. Any object with a `checkout`
-and a `checkin` method also works. See [Writing your own](#writing-your-own).
+The core datapools cover the common use cases. Any object with a
+`checkout` and a `checkin` method also works, so you can write your own.
+See [Writing your own](#writing-your-own).
 
 The item's `data` must be a tuple. Mite unpacks it into the journey's
 arguments after the context. A journey `async def journey(ctx, a, b)`
@@ -54,8 +55,8 @@ not catch it, so `mite scenario test` ends with a traceback.
   `DataPoolExhausted`.  Its `checkin` does nothing and does not forward
   to the wrapped pool.  `mite journey run` uses it.
 
-When a scenario's datapool raises `DataPoolExhausted`, the scenario is
-stopped. See {ref}`stopping-a-scenario` for what that means and what the
+When a scenario's datapool raises `DataPoolExhausted`, Mite stops the
+scenario. See {ref}`stopping-a-scenario` for what that means and what the
 resulting log lines look like.
 
 {doc}`plugins/db_datapool` describes database-backed pools. Mite also has
@@ -138,7 +139,7 @@ scenario the same way as a directly constructed pool, and
 
 ## Writing your own
 
-A datapool is an object with two specific async methods: checkin and checkout.
+A datapool is an object with two async methods, `checkin` and `checkout`.
 Mite calls them like this:
 
 | Method | Mite calls it with | Returns | Raises |

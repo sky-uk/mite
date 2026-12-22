@@ -55,7 +55,8 @@ html_title = 'Mite documentation'
 # Holds the logo referenced by light_logo/dark_logo below.
 html_static_path = ['_static']
 
-# Holds the reference to the list of templates for the versioning
+# Directory of custom templates, used here for the version banner and the
+# version list in the sidebar.
 templates_path = [
     "_templates",
 ]
@@ -71,7 +72,7 @@ html_sidebars = {
     ],
 }
 
-# sphinx-multiversion: build only these branches, no tags. It builds from
+# sphinx-multiversion builds only these branches and no tags. It builds from
 # committed content, so changes must be committed on the branch.
 smv_branch_whitelist = r"^(master|mite-v4-major-release)$"
 smv_tag_whitelist = r"^$"
@@ -107,7 +108,5 @@ html_theme_options = {
     ],
 }
 html_favicon = "_static/mite.png"
-
-
 
 intersphinx_mapping = {'python': ('https://docs.python.org/3', None)}
