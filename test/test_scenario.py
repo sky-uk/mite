@@ -92,30 +92,37 @@ async def test_get_work():
     assert work.count((1, None, 'test_scenario_01', None)) == 1
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("cause", ["volume_model", "datapool"])
-async def test_removal_log_messages(cause, caplog):
+
+def test_volume_model_stop_logs_removal(caplog):
+    def volumemodel(start, end):
+        raise StopVolumeModel()
+
     scenario_manager = ScenarioManager()
-    if cause == "volume_model":
+    scenario_manager.add_scenario("mod:journey", None, volumemodel)
 
-        def volumemodel(start, end):
-            raise StopVolumeModel()
-
-        scenario_manager.add_scenario("mod:journey", None, volumemodel)
-        reason = "its volume model finished (StopVolumeModel)"
-        with caplog.at_level(logging.INFO, logger="mite.scenario"):
-            scenario_manager._update_required_and_period(0, 1)
-    else:
-        scenario_manager.add_scenario(
-            "mod:journey", IterableDataPool([]), baseline_rampup_mock(1)
-        )
-        reason = "its datapool is exhausted (DataPoolExhausted)"
+    with caplog.at_level(logging.INFO, logger="mite.scenario"):
         scenario_manager._update_required_and_period(0, 1)
-        with caplog.at_level(logging.INFO, logger="mite.scenario"):
-            await scenario_manager.get_work(defaultdict(int), 0, 1, None, 0)
+
     assert (
         "Scenario 1 (mod:journey) removed from the active scenarios because "
-        + reason
-        + "."
+        "its volume model finished (StopVolumeModel)."
+    ) in caplog.messages
+    assert "No active scenarios left." in caplog.messages
+
+
+@pytest.mark.asyncio
+async def test_datapool_exhausted_logs_removal(caplog):
+    scenario_manager = ScenarioManager()
+    scenario_manager.add_scenario(
+        "mod:journey", IterableDataPool([]), baseline_rampup_mock(1)
+    )
+    scenario_manager._update_required_and_period(0, 1)
+
+    with caplog.at_level(logging.INFO, logger="mite.scenario"):
+        await scenario_manager.get_work(defaultdict(int), 0, 1, None, 0)
+
+    assert (
+        "Scenario 1 (mod:journey) removed from the active scenarios because "
+        "its datapool is exhausted (DataPoolExhausted)."
     ) in caplog.messages
     assert "No active scenarios left." in caplog.messages
