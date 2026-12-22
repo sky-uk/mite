@@ -1,0 +1,628 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Design and deployment" href="design-deployment.html"><link rel="prev" title="Benchmark testing" href="benchmark.html">
+        <link rel="prefetch" href="_static/mite.png" as="image">
+        <link rel="prefetch" href="_static/mite.png" as="image">
+
+    <link rel="shortcut icon" href="_static/mite.png"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
+        <title>Mite components - Mite documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=eafc0fe6" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/fontawesome.min.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/solid.min.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/brands.min.css" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+
+<p style="padding-left: 1em;;">
+  <strong>
+    
+    You're reading the documentation for a development version.
+    For the latest released version, see <a href="../master/components.html">master</a>.
+    
+  </strong>
+</p>
+
+
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+<div class="announcement">
+  <aside class="announcement-content">
+     <div>Follow and Fork me on GitHub! <a href='https://github.com/sky-uk/mite'><i class='fa-brands fa-solid fa-github'></i></a></div> 
+  </aside>
+</div>
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">Mite documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/mite.png" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/mite.png" alt="Dark Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Mite documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="tutorial.html">Your first scenario</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="journeys.html">Writing mite journeys and scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="har.html">Record and replay a browser journey</a></li>
+<li class="toctree-l1"><a class="reference internal" href="volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Specifying configuration for mite journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="environment.html">Environment variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Mite components</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design-deployment.html">Design and deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prometheus.html">Prometheus and mite</a></li>
+<li class="toctree-l1"><a class="reference internal" href="otel.html">OpenTelemetry</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="plugins/index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="plugins/writing.html">Writing a plugin</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/http.html">HTTP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/kafka.html">Kafka</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/playwright.html">Playwright</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/finagle.html">Finagle</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/db_datapool.html">Database datapools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/amqp.html">AMQP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/websocket.html">WebSocket</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/browser.html">Browser</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/recorder.html">Recorder</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/influxdb.html">InfluxDB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/selenium.html">Selenium</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins/httpperf.html">httpperf</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+<div class="sidebar-tree">
+  <p class="caption"><span class="caption-text">Versions</span></p>
+  <ul>
+    
+    <li><a href="../master/components.html">master</a></li>
+    
+    <li><a href="components.html">mite-v4-major-release</a></li>
+    
+  </ul>
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="_sources/components.rst.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div>
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="mite-components">
+<h1>Mite components<a class="headerlink" href="#mite-components" title="Permalink to this heading">¶</a></h1>
+<section id="distributed-components">
+<h2>Distributed components<a class="headerlink" href="#distributed-components" title="Permalink to this heading">¶</a></h2>
+<p>In order to achieve high throughput, it’s necessary to split mite into
+discrete components and distribute them across cores/machines.  Mite as
+an entity consists of a number of these components, each with their own
+responsibilities for test control, execution and/or data collection.</p>
+<section id="message-transport">
+<h3>Message transport<a class="headerlink" href="#message-transport" title="Permalink to this heading">¶</a></h3>
+<p>Every component below communicates over a message bus, selected with the
+global <code class="docutils literal notranslate"><span class="pre">--message-backend</span></code> flag (default <code class="docutils literal notranslate"><span class="pre">ZMQ</span></code>).  <code class="docutils literal notranslate"><span class="pre">nanomsg</span></code> is also
+available via the <code class="docutils literal notranslate"><span class="pre">nanomsg</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">mite[nanomsg]</span></code>). It
+needs the <code class="docutils literal notranslate"><span class="pre">libnanomsg</span></code> C library and has no prebuilt PyPI wheel, so it
+compiles from source on install.  Use <code class="docutils literal notranslate"><span class="pre">ZMQ</span></code> unless you specifically need
+<code class="docutils literal notranslate"><span class="pre">nanomsg</span></code>.</p>
+</section>
+<section id="duplicator">
+<h3>Duplicator<a class="headerlink" href="#duplicator" title="Permalink to this heading">¶</a></h3>
+<p>The mite duplicator is responsible for ingesting messages from multiple
+sources and then duplicating them to other components.  It ensures that
+messages that arrive at an incoming socket are distributed exactly once
+to each of N outgoing sockets.  It is usually the first component to
+start.  The controller and runners feed their logs into the duplicator
+and cannot run without it.  Only one duplicator can run at a time.</p>
+<p>To start the duplicator with one in socket and two out sockets, for the
+stats and collector components, run the following.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>duplicator<span class="w"> </span>--in-socket<span class="o">=</span>tcp://0.0.0.0:14302<span class="w"> </span>--out-socket<span class="o">=</span>tcp://0.0.0.0:14303<span class="w"> </span>--out-socket<span class="o">=</span>tcp://0.0.0.0:14304
+</pre></div>
+</div>
+<p>Every component that passes messages on names its sockets the same way:
+<code class="docutils literal notranslate"><span class="pre">--in-socket</span></code> for where its messages come from and <code class="docutils literal notranslate"><span class="pre">--out-socket</span></code> for
+where it sends them.  The duplicator and the exporter bind their sockets;
+every other component connects to one of theirs.  The controller and its
+runners also share <code class="docutils literal notranslate"><span class="pre">--controller-socket</span></code>.  Each command’s <code class="docutils literal notranslate"><span class="pre">--help</span></code>
+gives its defaults.</p>
+</section>
+<section id="stats">
+<h3>Stats<a class="headerlink" href="#stats" title="Permalink to this heading">¶</a></h3>
+<p>The mite stats component aggregates statistics out of the messages
+passed on by the duplicator.  As many stats daemons can be run as is
+necessary to achieve desired throughput. It can be passed an optional
+in and out socket, but in our case we’ll just run it with default
+sockets.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>stats
+</pre></div>
+</div>
+<p>The default in socket is <code class="docutils literal notranslate"><span class="pre">tcp://127.0.0.1:14304</span></code>, which we previously
+told our duplicator to output on.  The default output socket is on
+port 14305.</p>
+</section>
+<section id="receiver-and-processors">
+<span id="receiver-component"></span><h3>Receiver and processors<a class="headerlink" href="#receiver-and-processors" title="Permalink to this heading">¶</a></h3>
+<p><strong>Processors are how you extend what mite does with the messages of a
+test</strong>: keep them, forward them somewhere, alert on them.  You write a
+processor once and it runs in a test on one machine (the test commands’
+<code class="docutils literal notranslate"><span class="pre">--processor</span></code>) and in a distributed test (<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">receiver</span></code>).  To ship one
+in a plugin, see <a class="reference internal" href="plugins/writing.html"><span class="doc">Writing a plugin</span></a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>These processors handle messages.  They aren’t the <em>stats processors</em>
+that <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">stats</span></code> and <code class="docutils literal notranslate"><span class="pre">--stats-processors</span></code> choose, which are sets
+of stat definitions that plugins register (see <a class="reference internal" href="stats.html"><span class="doc">Customizing miteʼs stats</span></a>).</p>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">receiver</span></code> reads the messages from one of the duplicatorʼs out
+sockets and passes them to a <strong>processor</strong>: by default the collector,
+which keeps them in files.  <code class="docutils literal notranslate"><span class="pre">--processor</span></code> names another, as a class or
+factory (<code class="docutils literal notranslate"><span class="pre">module:attribute</span></code>), optionally called with literal arguments,
+which are parsed rather than evaluated:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="c1"># the collector, with its defaults: like mite collector before 4.0</span>
+mite<span class="w"> </span>receiver<span class="w"> </span>--in-socket<span class="o">=</span>tcp://127.0.0.1:14303
+
+mite<span class="w"> </span>receiver<span class="w"> </span>--in-socket<span class="o">=</span>tcp://127.0.0.1:14303<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--processor<span class="o">=</span><span class="s1">'mite.processors.collector:Collector("mite-logs", roll_after=10000)'</span>
+
+mite<span class="w"> </span>receiver<span class="w"> </span>--in-socket<span class="o">=</span>tcp://127.0.0.1:14307<span class="w"> </span>--processor<span class="o">=</span>my_tests.processors:PrintProcessor
+</pre></div>
+</div>
+<p><strong>Each receiver runs one processor.</strong>  For more than one, run more than one
+receiver, each on its own duplicator out socket (or sharing one, if they
+should share the messages; see below).</p>
+<p>A processor has a <code class="docutils literal notranslate"><span class="pre">process_message(message)</span></code> method, given each message
+as a dict, and/or a <code class="docutils literal notranslate"><span class="pre">process_raw_message(raw)</span></code> method, given it as
+msgpack bytes.  If it has a <code class="docutils literal notranslate"><span class="pre">close()</span></code> method, thatʼs called when the
+receiver stops (on SIGINT or SIGTERM).  The test commands take the same
+<code class="docutils literal notranslate"><span class="pre">--processor</span></code> option, adding to the processors they always use; there
+it’s repeatable, as a test runs in one process.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_tests/processors.py</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PrintProcessor</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">process_message</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>mite has one processor of its own, the collector.  Plugins can provide
+others, which are used the same way: <code class="docutils literal notranslate"><span class="pre">mite_recorder</span></code> keeps the test data
+that data creation journeys create (see <a class="reference internal" href="plugins/recorder.html"><span class="doc">Recorder</span></a>).</p>
+<section id="collector">
+<span id="collector-component"></span><h4>Collector<a class="headerlink" href="#collector" title="Permalink to this heading">¶</a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">mite.processors.collector:Collector</span></code> writes every message to files, for reading
+with <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">cat</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">Collector</span><span class="p">(</span><span class="n">target_dir</span><span class="o">=</span><span class="s2">"collector_data"</span><span class="p">,</span> <span class="n">roll_after</span><span class="o">=</span><span class="mi">100000</span><span class="p">,</span> <span class="n">collector_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+          <span class="n">filter_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">use_json</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>It writes to <code class="docutils literal notranslate"><span class="pre">current</span></code> in <code class="docutils literal notranslate"><span class="pre">target_dir</span></code>, which is moved aside every
+<code class="docutils literal notranslate"><span class="pre">roll_after</span></code> messages to a file named after its start and end times (and
+<code class="docutils literal notranslate"><span class="pre">collector_id</span></code>, if given).  <code class="docutils literal notranslate"><span class="pre">filter_fn</span></code> is a function, or its
+<code class="docutils literal notranslate"><span class="pre">module:attribute</span></code> spec, given each message as msgpack bytes; only those
+it returns true for are written.  <code class="docutils literal notranslate"><span class="pre">use_json</span></code> writes JSON lines rather
+than msgpack.</p>
+<p>To keep up with more messages, run several receivers with collectors on
+the same duplicator out socket: the messages are shared between them.
+Give each its own <code class="docutils literal notranslate"><span class="pre">target_dir</span></code>, or they overwrite each otherʼs files.</p>
+</section>
+<section id="configuring-processors-in-code">
+<h4>Configuring processors in code<a class="headerlink" href="#configuring-processors-in-code" title="Permalink to this heading">¶</a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">--processor</span></code> arguments can only be literals.  For anything more, such
+as a filter function or a setting computed at start-up, write a function
+that returns the processor and name it, without arguments:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_tests/receivers.py</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">msgpack</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">mite.processors.collector</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collector</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_error</span><span class="p">(</span><span class="n">raw</span><span class="p">):</span>
+    <span class="c1"># The collector's filter is given each message as msgpack bytes</span>
+    <span class="k">return</span> <span class="n">msgpack</span><span class="o">.</span><span class="n">unpackb</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">raw</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"exception"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">error_logs</span><span class="p">():</span>
+    <span class="k">return</span> <span class="n">Collector</span><span class="p">(</span><span class="s2">"error-logs"</span><span class="p">,</span> <span class="n">filter_fn</span><span class="o">=</span><span class="n">_is_error</span><span class="p">,</span> <span class="n">use_json</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">all_logs</span><span class="p">():</span>
+    <span class="c1"># A directory from the environment, e.g. set by the deployment</span>
+    <span class="k">return</span> <span class="n">Collector</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"LOG_DIR"</span><span class="p">,</span> <span class="s2">"collector_data"</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>receiver<span class="w"> </span>--in-socket<span class="o">=</span>tcp://duplicator:14303<span class="w"> </span>--processor<span class="o">=</span>my_tests.receivers:error_logs
+mite<span class="w"> </span>receiver<span class="w"> </span>--in-socket<span class="o">=</span>tcp://duplicator:14307<span class="w"> </span>--processor<span class="o">=</span>my_tests.receivers:all_logs
+</pre></div>
+</div>
+<p>The same works with the test commands’ <code class="docutils literal notranslate"><span class="pre">--processor</span></code>.  It also avoids
+quoting: a bare <code class="docutils literal notranslate"><span class="pre">module:attribute</span></code> needs none, which helps where the
+command line passes through another layer, such as a shell <code class="docutils literal notranslate"><span class="pre">eval</span></code> in a
+container entrypoint.</p>
+<p>A factory can also return your own processor class with any setup it
+needs; it only has to have <code class="docutils literal notranslate"><span class="pre">process_message</span></code> and/or
+<code class="docutils literal notranslate"><span class="pre">process_raw_message</span></code>.</p>
+</section>
+</section>
+<section id="plugin-commands">
+<h3>Plugin commands<a class="headerlink" href="#plugin-commands" title="Permalink to this heading">¶</a></h3>
+<p>Plugins can add their own <code class="docutils literal notranslate"><span class="pre">mite</span></code> commands through the <code class="docutils literal notranslate"><span class="pre">mite_commands</span></code>
+entry point group, without changing mite. Each entry point names a function
+called with the command line from the command name onwards, the same as
+mite’s own commands; the global options before the command name apply as
+usual. <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">--help</span></code> lists the commands plugins add that can run on this host. For example, <code class="docutils literal notranslate"><span class="pre">mite_browser</span></code> adds
+<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">har</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.mite_commands]</span>
+<span class="n">har</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mite_browser.har_to_mite:main"</span>
+</pre></div>
+</div>
+<p>See <a class="reference internal" href="plugins/writing.html"><span class="doc">Writing a plugin</span></a> for how to write one.</p>
+</section>
+<section id="exporter">
+<h3>Exporter<a class="headerlink" href="#exporter" title="Permalink to this heading">¶</a></h3>
+<p>The exporter binds to the socket the stats components publish their dumps
+on, combines the dumps from every stats component, and sends them to one or
+more stats outputs. Each output is a URL given with <code class="docutils literal notranslate"><span class="pre">--stats-output=URL</span></code>;
+repeat it for several outputs:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">prometheus://HOST:PORT</span></code> serves an http <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> endpoint for the
+<a class="reference internal" href="prometheus.html#prometheus-doc"><span class="std std-ref">prometheus</span></a> time series database to scrape
+(default <code class="docutils literal notranslate"><span class="pre">127.0.0.1:9301</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">influxdb1://</span></code>, <code class="docutils literal notranslate"><span class="pre">influxdb2://</span></code> and <code class="docutils literal notranslate"><span class="pre">influxdb3://</span></code> push the stats to
+InfluxDB; give one URL per server.  They come from the <code class="docutils literal notranslate"><span class="pre">mite_influxdb</span></code>
+plugin, which needs <code class="docutils literal notranslate"><span class="pre">mite[influxdb]</span></code>; see <a class="reference internal" href="plugins/influxdb.html"><span class="doc">InfluxDB</span></a>.</p></li>
+</ul>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>exporter<span class="w"> </span>--stats-output<span class="o">=</span>prometheus://0.0.0.0:9301
+mite<span class="w"> </span>exporter<span class="w"> </span>--stats-output<span class="o">=</span>prometheus://0.0.0.0:9301<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--stats-output<span class="o">=</span>influxdb3://influx-a:8181/mite<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--stats-output<span class="o">=</span>influxdb2://influx-b:8086/my_org/mite?token_env<span class="o">=</span>INFLUX_B_TOKEN
+</pre></div>
+</div>
+<p>Credentials never go in the URL; outputs read them from environment
+variables, named by parameters such as <code class="docutils literal notranslate"><span class="pre">token_env</span></code>.</p>
+<p>The same <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> option on <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">scenario</span></code> and
+<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">journey</span></code> sends stats straight from the test process, without
+separate stats and exporter components.</p>
+<p>Further outputs can be added by plugins through the <code class="docutils literal notranslate"><span class="pre">mite_stats_outputs</span></code>
+entry point group, named after the URL scheme they handle. Each entry point
+is a factory, called with the parsed URL (<code class="docutils literal notranslate"><span class="pre">mite.stats_outputs.OutputURL</span></code>)
+and the command line options, that returns an object with <code class="docutils literal notranslate"><span class="pre">send(dump)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">close()</span></code> methods. See <a class="reference internal" href="plugins/writing.html"><span class="doc">Writing a plugin</span></a>.</p>
+</section>
+<section id="runners">
+<h3>Runners<a class="headerlink" href="#runners" title="Permalink to this heading">¶</a></h3>
+<p>The mite runners are the component responsible for injecting the load
+into the system under test.  As many of these can be created as is
+necessary for the volume of load you are injecting, but for optimum
+performance you should make sure that each has a whole CPU core on
+which to run.  The runner needs two arguments, a socket it can use to
+talk to the controller and a message socket it can use to send messages
+to the duplicator.  In the below instance we’ll let it use the defaults
+of 14301 for communicating with the controller and 14302 for  messages
+out to the duplicator.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>runner
+</pre></div>
+</div>
+</section>
+<section id="controller">
+<h3>Controller<a class="headerlink" href="#controller" title="Permalink to this heading">¶</a></h3>
+<p>The last component to run is the mite controller.  It dictates the
+scenario to run, loads and distrbutes the config to the runners and is
+responsible for managing the work that the runners are doing.  As all
+our components are set up to use default sockets, we just have to
+specify the scenario to run, in the format of a python importable module
+and a name in that module (separated by a colon).</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>controller<span class="w"> </span>mite.example:scenario
+</pre></div>
+</div>
+</section>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="design-deployment.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Design and deployment</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="benchmark.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Benchmark testing</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Sky UK - SRE Performance engineers
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link fa-brands fa-solid fa-github fa-2x" href="https://github.com/sky-uk/mite" aria-label="GitHub"></a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Mite components</a><ul>
+<li><a class="reference internal" href="#distributed-components">Distributed components</a><ul>
+<li><a class="reference internal" href="#message-transport">Message transport</a></li>
+<li><a class="reference internal" href="#duplicator">Duplicator</a></li>
+<li><a class="reference internal" href="#stats">Stats</a></li>
+<li><a class="reference internal" href="#receiver-and-processors">Receiver and processors</a><ul>
+<li><a class="reference internal" href="#collector">Collector</a></li>
+<li><a class="reference internal" href="#configuring-processors-in-code">Configuring processors in code</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#plugin-commands">Plugin commands</a></li>
+<li><a class="reference internal" href="#exporter">Exporter</a></li>
+<li><a class="reference internal" href="#runners">Runners</a></li>
+<li><a class="reference internal" href="#controller">Controller</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div>
+<script data-url_root="./" id="documentation_options" src="_static/documentation_options.js?v=b3ba4146"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=4825356b"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

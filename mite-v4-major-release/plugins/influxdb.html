@@ -1,0 +1,698 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Selenium" href="selenium.html"><link rel="prev" title="Recorder" href="recorder.html">
+        <link rel="prefetch" href="../_static/mite.png" as="image">
+        <link rel="prefetch" href="../_static/mite.png" as="image">
+
+    <link rel="shortcut icon" href="../_static/mite.png"><!-- Generated with Sphinx 7.1.2 and Furo 2025.12.19 -->
+        <title>InfluxDB - Mite documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=eafc0fe6" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/fontawesome.min.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/solid.min.css" />
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/brands.min.css" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+
+<p style="padding-left: 1em;;">
+  <strong>
+    
+    You're reading the documentation for a development version.
+    For the latest released version, see <a href="../../master/index.html">master</a>.
+    
+  </strong>
+</p>
+
+
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+<div class="announcement">
+  <aside class="announcement-content">
+     <div>Follow and Fork me on GitHub! <a href='https://github.com/sky-uk/mite'><i class='fa-brands fa-solid fa-github'></i></a></div> 
+  </aside>
+</div>
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Mite documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/mite.png" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/mite.png" alt="Dark Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Mite documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../tutorial.html">Your first scenario</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Next steps</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../datapools.html">Datapools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pacing.html">Pacing journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../config.html">Specifying configuration for mite journeys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../journeys.html">Writing mite journeys and scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../har.html">Record and replay a browser journey</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../volume-model.html">Volume model specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../config.html">Specifying configuration for mite journeys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../environment.html">Environment variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../benchmark.html">Benchmark testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operating and reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../components.html">Mite components</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-deployment.html">Design and deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../stats.html">Customizing miteʼs stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../prometheus.html">Prometheus and mite</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../otel.html">OpenTelemetry</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Plugins</a><input aria-label="Toggle navigation of Plugins" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="writing.html">Writing a plugin</a></li>
+<li class="toctree-l2"><a class="reference internal" href="http.html">HTTP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kafka.html">Kafka</a></li>
+<li class="toctree-l2"><a class="reference internal" href="playwright.html">Playwright</a></li>
+<li class="toctree-l2"><a class="reference internal" href="finagle.html">Finagle</a></li>
+<li class="toctree-l2"><a class="reference internal" href="db_datapool.html">Database datapools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="amqp.html">AMQP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="websocket.html">WebSocket</a></li>
+<li class="toctree-l2"><a class="reference internal" href="browser.html">Browser</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recorder.html">Recorder</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">InfluxDB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selenium.html">Selenium</a></li>
+<li class="toctree-l2"><a class="reference internal" href="httpperf.html">httpperf</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+<div class="sidebar-tree">
+  <p class="caption"><span class="caption-text">Versions</span></p>
+  <ul>
+    
+    <li><a href="../../master/index.html">master</a></li>
+    
+    <li><a href="influxdb.html">mite-v4-major-release</a></li>
+    
+  </ul>
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../_sources/plugins/influxdb.md.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div>
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="influxdb">
+<h1>InfluxDB<a class="headerlink" href="#influxdb" title="Permalink to this heading">¶</a></h1>
+<p>Mite can write live test metrics (counters, gauges, histograms) to InfluxDB
+v1, v2, or v3, either as part of an in-process test run or as a standalone
+exporter process consuming stats from the message bus.</p>
+<p>This is the <code class="docutils literal notranslate"><span class="pre">mite_influxdb</span></code> plugin, which ships with mite and needs its extra:
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'mite[influxdb]'</span></code>. It provides the <code class="docutils literal notranslate"><span class="pre">influxdb1://</span></code>, <code class="docutils literal notranslate"><span class="pre">influxdb2://</span></code>
+and <code class="docutils literal notranslate"><span class="pre">influxdb3://</span></code> stats outputs and the <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">influxdb</span> <span class="pre">init</span></code> command. Without
+the extra, those outputs and the command say they aren’t available on this
+host.</p>
+<p>It converts the internal stats model (<code class="docutils literal notranslate"><span class="pre">Counter</span></code>, <code class="docutils literal notranslate"><span class="pre">Gauge</span></code>, <code class="docutils literal notranslate"><span class="pre">Histogram</span></code> — see
+<a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite/stats.py">mite/stats.py</a>) into
+InfluxDB line-protocol points and writes them to one or more InfluxDB instances.</p>
+<section id="quick-start">
+<h2>Quick start<a class="headerlink" href="#quick-start" title="Permalink to this heading">¶</a></h2>
+<section id="configuration">
+<h3>Configuration<a class="headerlink" href="#configuration" title="Permalink to this heading">¶</a></h3>
+<p>Each InfluxDB server is one <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> URL. The scheme selects the
+InfluxDB version:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>influxdb1://HOST[:PORT]/DATABASE[/RETENTION_POLICY]
+influxdb2://HOST[:PORT]/ORG/BUCKET
+influxdb3://HOST[:PORT]/DATABASE
+</pre></div>
+</div>
+<p>Query parameters:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Versions</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tls=true</span></code></p></td>
+<td><p>all</p></td>
+<td><p>Connect over https (default http)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">buckets=true</span></code></p></td>
+<td><p>all</p></td>
+<td><p>Also write raw histogram bucket points (<code class="docutils literal notranslate"><span class="pre">le</span></code>-tagged, Prometheus-style) alongside the computed percentiles</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">token_env=NAME</span></code></p></td>
+<td><p>v2, v3</p></td>
+<td><p>Environment variable holding the API token (default <code class="docutils literal notranslate"><span class="pre">INFLUXDB_TOKEN</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">username_env=NAME</span></code>, <code class="docutils literal notranslate"><span class="pre">password_env=NAME</span></code></p></td>
+<td><p>v1</p></td>
+<td><p>Environment variables holding the credentials (default <code class="docutils literal notranslate"><span class="pre">INFLUXDB_USERNAME</span></code>, <code class="docutils literal notranslate"><span class="pre">INFLUXDB_PASSWORD</span></code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Credentials never go in the URL, where they’d show up in process lists and
+logs: a URL containing <code class="docutils literal notranslate"><span class="pre">user:password&#64;</span></code> or <code class="docutils literal notranslate"><span class="pre">token&#64;</span></code> is rejected, with the
+credentials masked in the error. Unknown parameters, a missing host, the wrong
+number of path segments, or an unset credential variable are errors too.</p>
+</section>
+<section id="via-mite-test-run-in-process">
+<h3>Via <code class="docutils literal notranslate"><span class="pre">mite</span></code> test run (in-process)<a class="headerlink" href="#via-mite-test-run-in-process" title="Permalink to this heading">¶</a></h3>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> once per InfluxDB server:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>journey<span class="w"> </span>--stats-output<span class="o">=</span>influxdb3://localhost:8181/mite<span class="w"> </span>mite.example:journey<span class="w"> </span>mite.example:datapool
+
+<span class="c1"># Two servers at once, each with its own token</span>
+mite<span class="w"> </span>scenario<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--stats-output<span class="o">=</span>influxdb3://influx-a:8181/mite?token_env<span class="o">=</span>INFLUX_A_TOKEN<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--stats-output<span class="o">=</span>influxdb1://influx-b:8086/mite?buckets<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>mite.example:scenario
+</pre></div>
+</div>
+<p>The test process runs one <code class="docutils literal notranslate"><span class="pre">Aggregator</span></code>
+(<a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite/stats.py">mite/stats.py</a>) that
+sends each stats dump to every output, so adding servers doesn’t repeat the
+aggregation. When the test finishes, the aggregator sends what it gathered since
+its last dump and then closes the outputs, so the final partial interval isn’t
+lost.</p>
+</section>
+<section id="as-an-individual-component-mite-exporter">
+<h3>As an individual component (<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">exporter</span></code>)<a class="headerlink" href="#as-an-individual-component-mite-exporter" title="Permalink to this heading">¶</a></h3>
+<p>InfluxDB writing can also run completely out-of-process, decoupled from the
+test itself — useful when running distributed load tests (separate
+<code class="docutils literal notranslate"><span class="pre">controller</span></code>/<code class="docutils literal notranslate"><span class="pre">runner</span></code>/<code class="docutils literal notranslate"><span class="pre">duplicator</span></code> processes) where stats are published to a
+message bus rather than consumed in-process:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>exporter<span class="w"> </span>--in-socket<span class="o">=</span>tcp://0.0.0.0:14305<span class="w"> </span>--stats-output<span class="o">=</span>influxdb3://influx-a:8181/mite
+</pre></div>
+</div>
+<p>This binds a receiver to <code class="docutils literal notranslate"><span class="pre">--in-socket</span></code> (the socket <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">stats</span></code> sends its
+stats to with <code class="docutils literal notranslate"><span class="pre">--out-socket</span></code>) and sends every received dump to each output. The
+same command can export to Prometheus too, by adding
+<code class="docutils literal notranslate"><span class="pre">--stats-output=prometheus://0.0.0.0:9301</span></code>.</p>
+</section>
+<section id="seeding-metrics-before-a-run-influxdb-init">
+<h3>Seeding metrics before a run (<code class="docutils literal notranslate"><span class="pre">influxdb</span> <span class="pre">init</span></code>)<a class="headerlink" href="#seeding-metrics-before-a-run-influxdb-init" title="Permalink to this heading">¶</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mite<span class="w"> </span>influxdb<span class="w"> </span>init<span class="w"> </span>influxdb3://influx-a:8181/mite<span class="w"> </span>influxdb1://influx-b:8086/mite
+</pre></div>
+</div>
+<p>Takes the same URLs as <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code>, and writes a zero-valued point for
+every registered <code class="docutils literal notranslate"><span class="pre">mite_stats</span></code> entry point stat (or only those named in
+<code class="docutils literal notranslate"><span class="pre">--stats-processors</span></code>, as for <code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">stats</span></code>)
+(see <a class="reference external" href="https://github.com/sky-uk/mite/blob/master/pyproject.toml">pyproject.toml</a>
+<code class="docutils literal notranslate"><span class="pre">[project.entry-points.mite_stats]</span></code>) to each one, so
+dashboards and alerts have a baseline series to chart against before the first
+real test data point arrives (see
+<a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite_influxdb/cli.py">mite_influxdb/cli.py</a>).</p>
+</section>
+<section id="testing">
+<h3>Testing<a class="headerlink" href="#testing" title="Permalink to this heading">¶</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pytest<span class="w"> </span>test/test_influxdb_exporter.py
+</pre></div>
+</div>
+<p><a class="reference external" href="https://github.com/sky-uk/mite/blob/master/test/test_influxdb_exporter.py">test/test_influxdb_exporter.py</a>
+covers point conversion for counters, gauges and histograms, the change and
+cumulative fields, histogram percentiles, and <code class="docutils literal notranslate"><span class="pre">influxdb</span> <span class="pre">init</span></code> points. These
+tests use a mock backend and don’t need a running InfluxDB instance or network
+access.</p>
+</section>
+</section>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Permalink to this heading">¶</a></h2>
+<div class="graphviz"><img src="../_images/graphviz-dbd9a5d72f250eda27df412eafa8e606c56504d9.png" alt="digraph influxdb_architecture {
+    rankdir=LR;
+    node [shape=box, fontname=&quot;sans-serif&quot;, fontsize=10];
+    edge [fontname=&quot;sans-serif&quot;, fontsize=9];
+
+    subgraph cluster_test {
+        label=&quot;Test process&quot;;
+        fontname=&quot;sans-serif&quot;;
+        fontsize=10;
+        style=dashed;
+        J [label=&quot;Journeys&quot;];
+        S [label=&quot;Stats aggregator\nmite/stats.py&quot;];
+        J -&gt; S [label=&quot;raw messages&quot;];
+    }
+
+    IM [label=&quot;InfluxMetrics\nmite_influxdb/output.py&quot;];
+    W  [label=&quot;InfluxdbWriter&quot;];
+    B  [label=&quot;influxdb_backend(url)&quot;, shape=diamond];
+    B1 [label=&quot;_InfluxDBClientBackend&quot;];
+    B3 [label=&quot;_InfluxDBClient3Backend&quot;];
+    C1 [label=&quot;influxdb-client&quot;];
+    C2 [label=&quot;influxdb_client_3&quot;];
+    DB [label=&quot;InfluxDB&quot;, shape=cylinder];
+
+    S  -&gt; IM [label=&quot;dumped stats ~4x/sec&quot;];
+    IM -&gt; W  [label=&quot;InfluxPoint batches&quot;];
+    W  -&gt; B;
+    B  -&gt; B1 [label=&quot;influxdb1://, influxdb2://&quot;];
+    B  -&gt; B3 [label=&quot;influxdb3://&quot;];
+    B1 -&gt; C1;
+    B3 -&gt; C2;
+    C1 -&gt; DB;
+    C2 -&gt; DB;
+}" class="graphviz" /></div>
+<p>Files:</p>
+<ul class="simple">
+<li><p><a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite_influxdb/output.py">mite_influxdb/output.py</a>
+— point conversion, writer and backend adapters</p></li>
+<li><p><a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/cumulative.py">mite/stats_outputs/cumulative.py</a>
+— cumulative values of the aggregator’s dumps, shared with the Prometheus output</p></li>
+<li><p><a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/__init__.py">mite/stats_outputs/__init__.py</a>
+— <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> URL parsing and loading</p></li>
+<li><p><a class="reference external" href="https://github.com/sky-uk/mite/blob/master/mite/stats_outputs/prometheus.py">mite/stats_outputs/prometheus.py</a>
+— the <code class="docutils literal notranslate"><span class="pre">prometheus://</span></code> stats output (not covered here)</p></li>
+</ul>
+<section id="layers">
+<h3>Layers<a class="headerlink" href="#layers" title="Permalink to this heading">¶</a></h3>
+<ol class="arabic">
+<li><p><strong>Points</strong> (<code class="docutils literal notranslate"><span class="pre">_counter_points</span></code>, <code class="docutils literal notranslate"><span class="pre">_gauge_points</span></code>, <code class="docutils literal notranslate"><span class="pre">_histogram_points</span></code>)
+Each aggregator dump holds what changed since the previous dump, and
+<code class="docutils literal notranslate"><span class="pre">CumulativeStats</span></code> (<code class="docutils literal notranslate"><span class="pre">mite/stats_outputs/cumulative.py</span></code>, also used by the
+Prometheus output) adds it to the values since the start of the run. Each stat in a dump
+becomes points with both: the change (<code class="docutils literal notranslate"><span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">avg</span></code>, and
+percentiles from the change’s bucket counts) and the total
+(<code class="docutils literal notranslate"><span class="pre">value_cumulative</span></code>, <code class="docutils literal notranslate"><span class="pre">count_cumulative</span></code>, …). Only label combinations in the
+dump are written. Percentiles are estimated from the histogram buckets
+(<code class="docutils literal notranslate"><span class="pre">_percentiles</span></code>), and raw cumulative bucket points can be added (<code class="docutils literal notranslate"><span class="pre">buckets=true</span></code>,
+Prometheus-style <code class="docutils literal notranslate"><span class="pre">le</span></code> tag) for exact reconstruction downstream. Counters are
+always written as integers and gauges as floats, because InfluxDB rejects a
+field that changes type. <code class="docutils literal notranslate"><span class="pre">influxdb_init_points</span></code> builds the <code class="docutils literal notranslate"><span class="pre">influxdb</span> <span class="pre">init</span></code>
+points the same way, from zero values. A stat with an unknown dump <code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code>
+is skipped, with an error logged once.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">InfluxMetrics</span></code></strong> (extends <code class="docutils literal notranslate"><span class="pre">InfluxdbWriter</span></code>)
+The <code class="docutils literal notranslate"><span class="pre">influxdb</span></code> stats output, created by <code class="docutils literal notranslate"><span class="pre">influxdb_output()</span></code> for each
+<code class="docutils literal notranslate"><span class="pre">influxdb1://</span></code>, <code class="docutils literal notranslate"><span class="pre">influxdb2://</span></code> or <code class="docutils literal notranslate"><span class="pre">influxdb3://</span></code> <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> URL. <code class="docutils literal notranslate"><span class="pre">send(message)</span></code> is called with a
+stats dump (a list of per-metric dicts produced by <code class="docutils literal notranslate"><span class="pre">mite.stats.Aggregator</span></code>). It converts the
+dump to points, buffers them, and flushes
+them to InfluxDB at a throttled cadence:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">MIN_FLUSH_INTERVAL</span> <span class="pre">=</span> <span class="pre">1.0s</span></code> — stats dumps arrive roughly every 0.25s but
+a single Influx write can take longer, so points are buffered across
+several <code class="docutils literal notranslate"><span class="pre">send()</span></code> calls and flushed at a slower, steadier cadence.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MAX_PENDING_POINTS</span> <span class="pre">=</span> <span class="pre">5000</span></code> — hard cap on buffered points; oldest points
+are dropped (with an error log) if a stalled backend can’t keep up, to
+bound memory on long-running tests.</p></li>
+<li><p>A batch is only cleared from the pending buffer once <code class="docutils literal notranslate"><span class="pre">write_points()</span></code>
+actually accepted it (i.e. the write wasn’t skipped) — otherwise a busy
+writer would silently lose points.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">InfluxdbWriter</span></code></strong>
+The transport layer, independent of the stats model. Responsibilities:</p>
+<ul class="simple">
+<li><p>Writes through the backend adapter it is given (see <code class="docutils literal notranslate"><span class="pre">influxdb_backend</span></code>).</p></li>
+<li><p>Writes are asynchronous: a single-worker <code class="docutils literal notranslate"><span class="pre">ThreadPoolExecutor</span></code> plus a
+<code class="docutils literal notranslate"><span class="pre">BoundedSemaphore(1)</span></code> ensure <strong>at most one write is ever in flight</strong>. If
+a new batch of points arrives while a write is still pending,
+<code class="docutils literal notranslate"><span class="pre">write_points()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> immediately rather than blocking or
+queuing — i.e. writes are <em>fire-and-forget</em> and a slow backend causes
+batches to be skipped (and merged into the next flush by <code class="docutils literal notranslate"><span class="pre">InfluxMetrics</span></code>),
+never backpressure on the caller.</p></li>
+<li><p>Skip accounting: logs a <code class="docutils literal notranslate"><span class="pre">WARNING</span></code> per skip, escalating to <code class="docutils literal notranslate"><span class="pre">ERROR</span></code> once
+<code class="docutils literal notranslate"><span class="pre">CONSECUTIVE_SKIP_ALERT_THRESHOLD</span></code> (50) consecutive skips occur, and
+every multiple thereof, so a backend that’s permanently falling behind
+is visible without flooding logs under normal load spikes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">close()</span></code> shuts down the executor (waiting for any in-flight write) and
+closes the underlying client.</p></li>
+</ul>
+</li>
+<li><p><strong>Backend adapters</strong> (<code class="docutils literal notranslate"><span class="pre">_InfluxBackend</span></code> ABC)
+All adapters implement <code class="docutils literal notranslate"><span class="pre">write_points(points:</span> <span class="pre">list[InfluxPoint])</span></code> and
+<code class="docutils literal notranslate"><span class="pre">close()</span></code>, isolating the rest of the system from version-specific client
+APIs:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">_InfluxDBClientBackend</span></code> — wraps <code class="docutils literal notranslate"><span class="pre">influxdb_client.InfluxDBClient</span></code> with
+<code class="docutils literal notranslate"><span class="pre">SYNCHRONOUS</span></code> writes. Used for v2, and for v1 through InfluxDB 1.8+’s v2
+compatibility API (<code class="docutils literal notranslate"><span class="pre">bucket=DATABASE/RETENTION_POLICY</span></code>,
+<code class="docutils literal notranslate"><span class="pre">token=USERNAME:PASSWORD</span></code>, <code class="docutils literal notranslate"><span class="pre">org=&quot;-&quot;</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_InfluxDBClient3Backend</span></code> — uses the separate <code class="docutils literal notranslate"><span class="pre">influxdb_client_3</span></code> package
+(<code class="docutils literal notranslate"><span class="pre">InfluxDBClient3</span></code>), InfluxDB’s v3/IOx line.</p></li>
+<li><p>Client imports are deferred (done inside <code class="docutils literal notranslate"><span class="pre">__init__</span></code>/<code class="docutils literal notranslate"><span class="pre">write_points</span></code>) so
+only the SDK needed for the configured version has to be installed.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">influxdb_backend(url)</span></code> builds the adapter from a <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> URL,
+choosing it by the URL scheme.</p>
+</li>
+</ol>
+</section>
+<section id="multiple-servers">
+<h3>Multiple servers<a class="headerlink" href="#multiple-servers" title="Permalink to this heading">¶</a></h3>
+<p>Each <code class="docutils literal notranslate"><span class="pre">--stats-output</span></code> URL creates its own <code class="docutils literal notranslate"><span class="pre">InfluxMetrics</span></code>, writer and backend,
+so there’s no limit on the number of InfluxDB servers, and servers of different
+versions can be mixed.</p>
+</section>
+<section id="distributed-topology">
+<h3>Distributed topology<a class="headerlink" href="#distributed-topology" title="Permalink to this heading">¶</a></h3>
+<div class="graphviz"><img src="../_images/graphviz-3303bccecd13b6544a1b2d7ba9e47c310c4d17e2.png" alt="digraph influxdb_topology {
+    rankdir=LR;
+    node [shape=box, fontname=&quot;sans-serif&quot;, fontsize=10];
+    edge [fontname=&quot;sans-serif&quot;, fontsize=9];
+
+    R1  [label=&quot;runner&quot;];
+    R2  [label=&quot;runner&quot;];
+    D   [label=&quot;duplicator&quot;];
+    ST  [label=&quot;mite stats&quot;];
+    EXP [label=&quot;mite exporter&quot;];
+    DB  [label=&quot;InfluxDB&quot;, shape=cylinder];
+
+    R1 -&gt; D [label=&quot;messages&quot;];
+    R2 -&gt; D [label=&quot;messages&quot;];
+    D  -&gt; ST;
+    ST -&gt; EXP [label=&quot;stats-out-socket&quot;];
+    EXP -&gt; DB;
+}" class="graphviz" /></div>
+</section>
+</section>
+<section id="key-classes-reference">
+<h2>Key classes reference<a class="headerlink" href="#key-classes-reference" title="Permalink to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Class</p></th>
+<th class="head"><p>Role</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InfluxPoint</span></code></p></td>
+<td><p>Plain dataclass: <code class="docutils literal notranslate"><span class="pre">measurement</span></code>, <code class="docutils literal notranslate"><span class="pre">tags</span></code>, <code class="docutils literal notranslate"><span class="pre">fields</span></code>, <code class="docutils literal notranslate"><span class="pre">time_ns</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CumulativeStats</span></code> (<code class="docutils literal notranslate"><span class="pre">mite/stats_outputs/cumulative.py</span></code>)</p></td>
+<td><p>Cumulative values of every dump so far, shared with the Prometheus output</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InfluxdbWriter</span></code></p></td>
+<td><p>Async, single-in-flight-write transport to a configured backend</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InfluxMetrics</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InfluxdbWriter</span></code> subclass; buffers/throttles/flushes points from stats dumps</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_InfluxBackend</span></code> / <code class="docutils literal notranslate"><span class="pre">_InfluxDBClientBackend</span></code> / <code class="docutils literal notranslate"><span class="pre">_InfluxDBClient3Backend</span></code></p></td>
+<td><p>Version-specific client adapters, built by <code class="docutils literal notranslate"><span class="pre">influxdb_backend(url)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">influxdb_output</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mite_stats_outputs</span></code> factory for <code class="docutils literal notranslate"><span class="pre">influxdb1://</span></code>, <code class="docutils literal notranslate"><span class="pre">influxdb2://</span></code> and <code class="docutils literal notranslate"><span class="pre">influxdb3://</span></code> URLs</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="selenium.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Selenium</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="recorder.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Recorder</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Sky UK - SRE Performance engineers
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link fa-brands fa-solid fa-github fa-2x" href="https://github.com/sky-uk/mite" aria-label="GitHub"></a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">InfluxDB</a><ul>
+<li><a class="reference internal" href="#quick-start">Quick start</a><ul>
+<li><a class="reference internal" href="#configuration">Configuration</a></li>
+<li><a class="reference internal" href="#via-mite-test-run-in-process">Via <code class="docutils literal notranslate"><span class="pre">mite</span></code> test run (in-process)</a></li>
+<li><a class="reference internal" href="#as-an-individual-component-mite-exporter">As an individual component (<code class="docutils literal notranslate"><span class="pre">mite</span> <span class="pre">exporter</span></code>)</a></li>
+<li><a class="reference internal" href="#seeding-metrics-before-a-run-influxdb-init">Seeding metrics before a run (<code class="docutils literal notranslate"><span class="pre">influxdb</span> <span class="pre">init</span></code>)</a></li>
+<li><a class="reference internal" href="#testing">Testing</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#architecture">Architecture</a><ul>
+<li><a class="reference internal" href="#layers">Layers</a></li>
+<li><a class="reference internal" href="#multiple-servers">Multiple servers</a></li>
+<li><a class="reference internal" href="#distributed-topology">Distributed topology</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#key-classes-reference">Key classes reference</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div>
+<script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js?v=b3ba4146"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=4825356b"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>
