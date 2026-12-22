@@ -60,12 +60,13 @@ class ScenarioManager:
                 number = int(scenario.volumemodel(start_of_period, end_of_period))
             except StopVolumeModel:
                 logger.info(
-                    "Removed scenario %d because volume model raised StopVolumeModel",
+                    "Scenario %d (%s) removed from the active scenarios because its volume model finished (StopVolumeModel).",
                     scenario_id,
+                    scenario.journey_spec,
                 )
                 del self._scenarios[scenario_id]
                 if len(self._scenarios) == 0:
-                    logger.info("All scenarios have been removed from scenario tracker")
+                    logger.info("No active scenarios left.")
             else:
                 required[scenario_id] = number
         self._current_period_end = end_of_period
@@ -131,11 +132,13 @@ class ScenarioManager:
                         )
                     except DataPoolExhausted:
                         logger.info(
-                            "Removed scenario %d because data pool exhausted", scenario_id
+                            "Scenario %d (%s) removed from the active scenarios because its datapool is exhausted (DataPoolExhausted).",
+                            scenario_id,
+                            scenario.journey_spec,
                         )
                         del self._scenarios[scenario_id]
                         if len(self._scenarios) == 0:
-                            logger.info("All scenarios removed from scenario tracker")
+                            logger.info("No active scenarios left.")
                         continue
                     else:
                         if dpi is None:

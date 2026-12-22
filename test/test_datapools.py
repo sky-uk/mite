@@ -11,6 +11,7 @@ from mite.datapools import (
     RecyclableIterableDataPool,
 )
 from mite.scenario import ScenarioManager
+from mite.test import run_single_journey
 
 
 @pytest.mark.asyncio
@@ -112,3 +113,15 @@ def test_datapool_subclass_missing_abstract_method_cannot_be_instantiated(
 ):
     with raises(TypeError, match=missing):
         cls()
+
+
+@pytest.mark.asyncio
+async def test_run_single_journey_with_core_datapool():
+    seen = []
+
+    async def journey(ctx, a, b):
+        seen.append((a, b))
+
+    result = await run_single_journey({}, journey, IterableDataPool([("x", "y")]))
+    assert seen == [("x", "y")]
+    assert "messages" in result

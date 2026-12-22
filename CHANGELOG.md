@@ -15,6 +15,13 @@
   every item is checked out. The core and S3 pools previously raised a plain
   `Exception`. The DB pool raised `DataPoolExhausted`, which silently removed
   the scenario.
+- The scenario removal log lines now name the scenario's journey, say the
+  scenario was removed from the active scenarios and give the cause. The two
+  `All scenarios` lines become `No active scenarios left.`.
+
+### Fixed
+- `mite.test.run_single_journey` passes `config` to the datapool's
+  `checkout`, so it works with the core datapools.
 
 ## 3.1.1
 
