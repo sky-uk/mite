@@ -48,7 +48,7 @@ for the workflow, coding standards, and how to reach the maintainers.
    * Choosing test data? Read :doc:`datapools`.
    * Pacing a journey? Read :doc:`pacing`.
    * Passing settings into journeys? Read :doc:`config`.
-   * Recording browser traffic? Read :doc:`har`.
+   * Converting a recording to a journey? Read :doc:`convert`.
    * Using Mite as a CI pass/fail check? Read :doc:`benchmark`.
    * Skip Operating and reference until you deploy or operate a
      distributed run.
@@ -73,7 +73,7 @@ for the workflow, coding standards, and how to reach the maintainers.
    :caption: Guides
 
    journeys
-   har
+   convert
    volume-model
    config
    environment

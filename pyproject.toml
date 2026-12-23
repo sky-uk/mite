@@ -24,7 +24,7 @@ classifiers = [
 # Core dependencies for the base mite framework (runner, controller,
 # messaging, CLI). Integration dependencies live in the extras below as of
 # 4.0.0 — see [project.optional-dependencies]. `pip install mite[all]`
-# reproduces the pre-4.0.0 "batteries included" default install.
+# installs all the core integrations.
 dependencies = [
     "docopt>=0.6",
     "flask>=3.0",
@@ -71,14 +71,16 @@ docs = [
 
 # Optional integration extras. Load-bearing as of 4.0.0: the packages listed
 # here are no longer in [project].dependencies, so the matching extra is
-# required to use that integration. `pip install mite[all]` reproduces the
-# pre-4.0.0 default install exactly.
+# required to use that integration. `pip install mite[all]` installs all the
+# core integrations. It does not include the `playwright` extra.
 #
-# Version bounds MUST match what [project].dependencies carried pre-4.0.0 —
-# they are the only remaining floor now that core no longer declares them.
+# Version bounds MUST match what [project].dependencies carried pre-4.0.0 for
+# the integrations that existed then. They are the only remaining floor now
+# that core no longer declares them. New tooling extras are exempt.
 #
-# No `playwright` extra: playwright additionally requires `playwright
-# install` to fetch browser binaries, so an extra for it would be a no-op.
+# The `playwright` extra installs only the Python package. Run
+# `playwright install chromium` afterwards to fetch the browser. The extra is
+# not in `all`, because it is tooling and not a core integration.
 # aiokafka>=0.15 unconditionally imports the stdlib compression.zstd on
 # Python 3.14+, which some distro Python builds (e.g. Alpine v3.24) ship
 # without libzstd support, crashing on import with no fallback. <0.15 uses
@@ -94,6 +96,7 @@ websocket     = ["websockets>=13"]
 http          = ["httpperf==1.0rc10"]
 browser       = ["bs4>=0.0.2", "jinja2>=3.1", "mite[http]"]
 nanomsg       = ["nanomsg>=1.0"]
+playwright    = ["playwright"]
 all = ["mite[kafka,amqp,finagle,selenium,selenium_wire,s3,db,websocket,http,browser,nanomsg]"]
 
 [project.urls]
@@ -122,7 +125,7 @@ mite_selenium = "mite_selenium.message_types:BENCHMARK_REQUESTS"
 mite_playwright = "mite_playwright.message_types:BENCHMARK_REQUESTS"
 
 [project.entry-points.mite_commands]
-har = "mite_browser.har_to_mite:main"
+convert = "mite_convert.cli:main"
 recorder = "mite_recorder.cli:main"
 influxdb = "mite_influxdb.cli:main"
 
@@ -171,6 +174,7 @@ packages = [
     "mite_playwright",
     "mite_recorder",
     "mite_influxdb",
+    "mite_convert",
 ]
 
 [tool.hatch.envs.default]
@@ -341,6 +345,7 @@ exclude = [
 
 extend-exclude = [
     "docs",
+    "plans",
     ".venv",
     "venv",
     "build",
@@ -358,7 +363,7 @@ line-ending = "auto"
 [tool.ruff.lint.isort]
 # NOTE: keep in sync with [tool.hatch.build.targets.wheel].packages and
 # [tool.coverage.run].source.
-known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool", "mite_recorder", "mite_influxdb"]
+known-first-party = ["mite", "mite_http", "mite_kafka", "mite_amqp", "mite_selenium", "mite_finagle", "mite_browser", "mite_websocket", "mite_playwright", "mite_db_datapool", "mite_recorder", "mite_influxdb", "mite_convert"]
 force-single-line = false
 lines-after-imports = 2
 
@@ -393,6 +398,7 @@ source = [
     "mite_playwright",
     "mite_recorder",
     "mite_influxdb",
+    "mite_convert",
 ]
 omit = [
     "*/test/*",

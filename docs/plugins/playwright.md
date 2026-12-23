@@ -28,9 +28,12 @@ candidate.
 ### Installation
 
 ```bash
-pip install playwright
-playwright install
+pip install 'mite[playwright]'
+playwright install chromium
 ```
+
+`mite[playwright]` installs the Python package. The browser comes from
+`playwright install chromium`.
 
 ### Basic Usage
 
@@ -135,5 +138,5 @@ mite_playwright/
 - Verify your context implements the `send()` method
 
 **Import errors:**
-- Install Playwright: `pip install playwright`
-- Install browsers: `playwright install`
+- Install Playwright: `pip install 'mite[playwright]'`
+- Install the browser: `playwright install chromium`

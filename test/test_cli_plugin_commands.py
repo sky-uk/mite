@@ -134,11 +134,13 @@ def test_plugin_that_cannot_be_imported():
     assert code == "mite: the greet command is not available on this host: No module named 'bs4'"
 
 
-def test_mite_browser_registers_har():
+def test_mite_convert_registers_convert_and_har_is_gone():
     import importlib.metadata
 
     commands = {ep.name: ep.value for ep in importlib.metadata.entry_points(group="mite_commands")}
-    assert commands["har"] == "mite_browser.har_to_mite:main"
+    assert commands["convert"] == "mite_convert.cli:main"
+    assert "har" not in commands
+    assert "convert" not in cli.COMMANDS
 
 
 def test_tuning():
@@ -205,7 +207,7 @@ def test_help_leaves_out_commands_whose_dependencies_arent_installed(capsys):
 
 def test_help_has_no_plugin_section_when_none_can_run(capsys):
     missing = ModuleNotFoundError("No module named 'bs4'", name="bs4")
-    out = _help(_EntryPoint("har", raises=missing, value="mite_browser.har_to_mite:main"), capsys=capsys)
+    out = _help(_EntryPoint("greet", raises=missing, value="my_plugin.cli:main"), capsys=capsys)
     assert "Commands added by plugins" not in out
 
 
@@ -222,3 +224,37 @@ def test_mite_influxdb_and_mite_recorder_summaries(capsys):
     out = _help(*real, capsys=capsys)
     assert "Create mite's measurements in InfluxDB (influxdb init)" in out
     assert "Keep the test data that data creation journeys create" in out
+
+
+def test_mite_help_lists_convert_with_its_one_line_summary(capsys):
+    import importlib.metadata
+
+    real = [ep for ep in importlib.metadata.entry_points(group="mite_commands") if ep.name == "convert"]
+    out = _help(*real, capsys=capsys)
+    assert "    convert     Convert browser HAR recordings into a runnable mite journey file" in out
+    assert "--allow-host" not in out
+
+
+def test_convert_help_defines_each_option_once_and_only_those_implemented(capsys):
+    from mite_convert.cli import main
+
+    with pytest.raises(SystemExit) as exit_:
+        main(["convert", "--help"])
+    assert exit_.value.code is None
+    out = capsys.readouterr().out
+    assert "mite convert [options] SOURCE_AND_DEST..." in out
+    assert "Global options:" in out
+    usage = cli_command.full_usage(main.usage)
+    names = collections.Counter(o.long or o.short for o in docopt.parse_defaults(usage))
+    assert {n for n in names if n.startswith("--")} == {"--help", "--log-level", "--exclude-working-directory", "--message-backend", "--allow-host", "--include-static", "--to"}
+    assert [n for n, count in names.items() if count > 1] == []
+    for not_yet in ("--strict", "--yes", "--har-out"):
+        assert not_yet not in out
+
+
+def test_convert_with_no_arguments_exits_non_zero(capsys):
+    from mite_convert.cli import main
+
+    with pytest.raises(SystemExit) as exit_:
+        main(["convert"])
+    assert exit_.value.code not in (0, None)

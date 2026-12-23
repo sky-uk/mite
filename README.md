@@ -27,7 +27,7 @@ pip install mite
 
 This installs the core framework only. If you're migrating from a pre-4.0
 version of mite, or just want every integration available, install with the
-`all` extra instead:
+`all` extra instead, which installs all the core integrations:
 
 ```bash
 pip install 'mite[all]'
@@ -83,7 +83,8 @@ Integrations are opt-in. Install the extras for the ones you use:
 | `http` | HTTP integration (`httpperf`) |
 | `browser` | Browser/HTML-scraping integration (depends on `http`) |
 | `nanomsg` | `nanomsg` message backend (ZMQ, the default, needs no extra) |
-| `all` | Union of the above. Reproduces the pre-4.0 default install |
+| `playwright` | The `playwright` package, for `mite_playwright`. Run `playwright install chromium` afterwards. Not in `all`. |
+| `all` | All the core integrations above, not `playwright`. |
 
 ```bash
 pip install 'mite[kafka]'
@@ -93,13 +94,11 @@ pip install 'mite[all]'
 (quote the brackets so your shell doesn't treat them as a glob)
 
 **Upgrading from before mite 4.0?** Change `mite` to `mite[all]` in your
-requirements file and nothing else changes.
+requirements file to keep the integrations you had. `mite convert` replaces
+`mite har` and needs no extra.
 
-This list doesn't include `playwright`, `otel`, `influxdb`, or `dev`.
-`playwright` needs a separate `playwright install` step to download browser
-binaries regardless of how it's installed, so no extra is offered for it.
-Install `playwright` directly. `otel` is a separate, pre-existing extra that
-also now pulls in `mite[http]`, since mite's OpenTelemetry integration
+This list doesn't include `otel`, `influxdb`, or `dev`. `otel` is a separate
+extra that also now pulls in `mite[http]`, since mite's OpenTelemetry integration
 instruments `mite_http`. `influxdb` and `dev` are likewise separate and
 unrelated to this list.
 

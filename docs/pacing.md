@@ -75,6 +75,6 @@ The request rate depends on four things. These are the number of journeys
 running at once, how long each journey takes, how many requests each
 makes, and any pacing.
 
-Journeys generated from a HAR file ({doc}`har`) use
+Journeys that `mite convert` generates from a HAR file ({doc}`convert`) use
 `ensure_fixed_separation` around each request, and the examples in
 {doc}`otel` use `ensure_average_separation`.

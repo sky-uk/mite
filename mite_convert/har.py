@@ -1,11 +1,12 @@
-"""Convert a browser HAR recording into runnable ``mite_http`` journeys.
+"""Convert browser HAR recordings into runnable ``mite_http`` journeys.
 
 Each HAR becomes one journey, ``journey_c0``, ``journey_c1`` and so on, in a
 single generated file with a ``scenario()`` entry per journey. Only requests
-to hosts the caller names are kept, and redirects are checked hop by hop, so a
-replay doesn't reach an unlisted host through a verified redirect. An
-unverified redirect is followed and noted in the header. Request values that
-look like credentials or personal data are replaced by configuration lookups.
+to hosts the caller names are kept. Values under credential-like names are
+replaced by configuration lookups.
+
+The output is a starting point to review and edit, not a finished test:
+redaction and redirect handling cover the common cases only.
 """
 
 from __future__ import annotations
@@ -15,17 +16,14 @@ import logging
 import os
 import re
 import unicodedata
-from bisect import bisect_right
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote_plus, urldefrag, urljoin, urlsplit
-
-from jinja2 import Template
+from urllib.parse import unquote_plus, urldefrag, urljoin, urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +58,7 @@ STATIC_MIME_PREFIXES = (
 # because ctx.http keeps a cookie jar per journey that fills from Set-Cookie,
 # so replaying the recorded values would fight the server's fresh ones.
 DROPPED_HEADERS = {"cookie", "content-length"}
-SENSITIVE_HEADERS = {"authorization", "proxy-authorization"}
+
 SENSITIVE_NAME_PARTS = (
     "token",
     "auth",
@@ -71,57 +69,15 @@ SENSITIVE_NAME_PARTS = (
     "apikey",
     "api-key",
     "api_key",
-)
-SENSITIVE_BODY_KEY_PARTS = SENSITIVE_NAME_PARTS + ("email",)
-# Short words that would over-match as substrings ("postcode", "keyboard",
-# "design") so they count only as a whole name or as a whole word of a
-# snake_case, kebab-case or camelCase name: OAuth "code", signatures, CSRF
-# and one-time codes, bare "key".
-SENSITIVE_WHOLE_NAMES = {"code", "key"}
-SENSITIVE_SEGMENTS = {
     "csrf",
     "xsrf",
-    "otp",
-    "sig",
-    "signature",
-    "verifier",
-    "jwt",
-    "pwd",
-}
-_SEGMENT_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
-# The lookbehind starts a match only at the start of a run of local-part
-# characters; without it a long run with no "@" is rescanned from every
-# position, which is quadratic.
-EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# The converter replaces every occurrence of a secret value found under a
-# sensitive name. Values shorter than this are replaced only at the place they
-# were found, because "true" or "stream" elsewhere would match unrelated text.
-# Email addresses are replaced everywhere at any length.
-MIN_SECRET_LENGTH = 8
-
-# A redirect chain longer than this is treated as a loop. Browsers stop at
-# 20 as well.
-MAX_REDIRECT_HOPS = 20
-
-# The statuses accepted from a replay that follows a redirect the converter
-# couldn't trace. The plan doesn't give an expected status here, and the final
-# page of an untraced chain is unknown, so any 2xx passes.
-UNVERIFIED_EXPECTED_STATUS = "range(200, 300)"
-
-# Values are pre-rendered as Python expressions so HAR data stays valid Python
-TEMPLATE = Template(
-    "    async with ensure_fixed_separation({{separation}}):\n"
-    "        async with ctx.transaction({{name}}):\n"
-    "            resp = await ctx.http.{{method}}(\n"
-    "                {{url}},\n"
-    "                headers={{headers}},\n"
-    "{{body}}"
-    "{{redirects}}"
-    "            )\n"
-    "            check_status_code(resp, {{expected_status}})\n"
-    "\n",
-    keep_trailing_newline=True,
+    "email",
 )
+# Shorter values would match unrelated text when replaced everywhere
+MIN_SECRET_LENGTH = 4
+
+# The statuses accepted after a redirect whose destination isn't in the HAR
+UNKNOWN_REDIRECT_STATUS = "range(200, 400)"
 
 
 class HarConversionError(Exception):
@@ -136,26 +92,13 @@ class HarConversionError(Exception):
 class Request:
     """One request of a journey, ready to render."""
 
-    entry: dict[str, Any]
     method: str
     url: str
     headers: dict[str, str]
     body: str | None
     expected_status: str  # a Python expression, rendered as is
-    follow_redirects: bool
     page_no: int
     page_title: str
-    mime_type: str = ""  # of the body, to tell a multipart body from text
-
-
-@dataclass
-class Redirect:
-    """A recorded redirect that the replay handles specially."""
-
-    method: str
-    url: str
-    status: int
-    host: str = ""  # the unlisted destination host, for redirects not followed
 
 
 @dataclass
@@ -166,12 +109,6 @@ class Journey:
     requests: list[Request] = field(default_factory=list)
     dropped_hosts: Counter[str] = field(default_factory=Counter)
     dropped_static: int = 0
-    not_followed: list[Redirect] = field(default_factory=list)
-    not_verified: list[Redirect] = field(default_factory=list)
-    # Names of cookies sent on a request that no earlier replayed response
-    # set, so they came from before the recording. Replay can't supply them.
-    initial_cookies: list[str] = field(default_factory=list)
-    gaps_s: list[float] = field(default_factory=list)
 
 
 @dataclass
@@ -185,22 +122,6 @@ class Conversion:
         return [r for journey in self.journeys for r in journey.requests]
 
 
-def _started_at(entry: dict[str, Any]) -> datetime:
-    value = entry.get("startedDateTime")
-    try:
-        return datetime.fromisoformat(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        # repr keeps the message on one line whatever the HAR holds
-        raise HarConversionError(
-            f"a HAR entry has an invalid startedDateTime {_clean(repr(value))};"
-            " nothing was written"
-        ) from None
-
-
-def _status(entry: dict[str, Any]) -> int:
-    return entry["response"].get("status") or 0
-
-
 def _netloc(url: str) -> str:
     """The host and port of a URL, without any ``user:password@``."""
     return urlsplit(url).netloc.rpartition("@")[2].lower()
@@ -209,10 +130,8 @@ def _netloc(url: str) -> str:
 def _clean(text: str) -> str:
     """``text`` on one line, safe to put after a ``#``.
 
-    HAR values are untrusted. A line break, or any other control or format
-    character, would end the comment and let the rest run as code, so each is
-    replaced. This covers U+2028, U+2029 and U+0085, which Python and many
-    editors also treat as line breaks.
+    HAR values are untrusted; a line break would end the comment and let the
+    rest run as code.
     """
     return "".join(
         "?"
@@ -227,13 +146,6 @@ def host_allowed(url: str, patterns: Iterable[str]) -> bool:
 
     The host matches with or without its port, case-insensitively.
 
-    Args:
-        url: the URL to check.
-        patterns: globs such as ``*.example.com`` or ``mon.example:8000``.
-
-    Returns:
-        True if any pattern matches.
-
     Example:
         >>> host_allowed("https://api.shop.example/a", ["*.shop.example"])
         True
@@ -243,24 +155,6 @@ def host_allowed(url: str, patterns: Iterable[str]) -> bool:
     parts = urlsplit(url)
     candidates = {_netloc(url), (parts.hostname or "").lower()}
     return any(fnmatch(c, p.lower()) for c in candidates for p in patterns)
-
-
-class _HostMatcher:
-    """``host_allowed`` with the answer cached per host.
-
-    A HAR has few hosts and many requests, so matching each distinct host once
-    keeps the walk linear in the number of entries.
-    """
-
-    def __init__(self, patterns: Iterable[str]) -> None:
-        self._patterns = [p.lower() for p in patterns]
-        self._cache: dict[str, bool] = {}
-
-    def __call__(self, url: str) -> bool:
-        netloc = _netloc(url)
-        if netloc not in self._cache:
-            self._cache[netloc] = host_allowed(url, self._patterns)
-        return self._cache[netloc]
 
 
 def is_static(entry: dict[str, Any]) -> bool:
@@ -277,438 +171,130 @@ def set_request_headers_dict(entry: dict[str, Any]) -> dict[str, str]:
     # ":"-prefixed names are HTTP/2 pseudo-headers, generated by the client
     return {
         header["name"]: header["value"]
-        for header in entry["request"]["headers"]
+        for header in entry["request"].get("headers", [])
         if header["name"].lower() not in DROPPED_HEADERS
         and not header["name"].startswith(":")
     }
 
 
-def is_sensitive_name(
-    name: str, parts: tuple[str, ...] = SENSITIVE_NAME_PARTS
-) -> bool:
+def is_sensitive_name(name: str) -> bool:
     lowered = name.lower()
-    return (
-        lowered in SENSITIVE_HEADERS
-        or lowered in SENSITIVE_WHOLE_NAMES
-        or any(part in lowered for part in parts)
-        or any(
-            segment.lower() in SENSITIVE_SEGMENTS
-            for segment in _SEGMENT_SPLIT.split(name)
-        )
-    )
-
-
-def _slug(name: str) -> str:
-    return re.sub(r"[^0-9a-z]+", "_", name.lower()).strip("_") or "value"
-
-
-@dataclass(frozen=True)
-class _Ref:
-    """A secret read from config at run time."""
-
-    key: str
-    # "raw" as is, "quote" percent-encoded for a URL or form, "json" as a
-    # JSON string literal
-    mode: str = "raw"
-
-
-@dataclass(frozen=True)
-class _Code:
-    """A ready-made Python expression."""
-
-    code: str
-
-
-_Part = str | _Ref | _Code
-_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
-_FOLLOWED_BY_COLON = re.compile(r"\s*:")
-# Characters that can continue a form or query value or name; a short secret
-# only matches when it stands alone
-_VALUE_CHARS = r"[\w%.~+-]"
+    return any(part in lowered for part in SENSITIVE_NAME_PARTS)
 
 
 @dataclass
 class Secrets:
-    """Maps values seen in the recording to config keys used in the script.
+    """Values from the recording that the script reads from config instead.
 
-    Long values and email addresses are replaced wherever they occur.
-    Shorter values found under a sensitive name (``password=hunter2``) are
-    replaced only at the place they were found, so that "1" or "true" never
-    changes unrelated text.
+    Each value gets one config key. The same value can appear in several
+    spellings (as is, percent-encoded in a query, escaped in JSON); each
+    spelling is replaced by the config value encoded the same way.
     """
 
     keys: dict[str, str] = field(default_factory=dict)  # value -> key
-    # short values under sensitive names -> key
-    positional: dict[str, str] = field(default_factory=dict)
-    # raw "name=value" of a short query or form value -> (raw name, key)
-    pairs: dict[str, tuple[str, str]] = field(default_factory=dict)
-    # raw URL "user:password" -> (user key, password key or None)
-    userinfo: dict[str, tuple[str, str | None]] = field(default_factory=dict)
-    # set while rendering, so the file imports only what it uses
+    # spelling in the recording -> (value, "raw" | "quote" | "json")
+    spellings: dict[str, tuple[str, str]] = field(default_factory=dict)
     needs_quote: bool = False
     needs_json: bool = False
-    _compiled: tuple[re.Pattern[str], list[Callable[[], list[_Part]]]] | None = (
-        field(default=None, init=False, repr=False)
-    )
 
-    def _all_keys(self) -> set[str]:
-        used = set(self.keys.values()) | set(self.positional.values())
-        for _, key in self.pairs.values():
-            used.add(key)
-        for user_key, password_key in self.userinfo.values():
-            used.add(user_key)
-            if password_key:
-                used.add(password_key)
-        return used
+    def add(self, name: str, value: str, spelling: str | None = None, mode: str = "raw") -> None:
+        if not isinstance(value, str) or len(value) < MIN_SECRET_LENGTH:
+            return
+        if value not in self.keys:
+            base = re.sub(r"[^0-9a-z]+", "_", name.lower()).strip("_") or "value"
+            key, n = base, 2
+            while key in self.keys.values():
+                key, n = f"{base}_{n}", n + 1
+            self.keys[value] = key
+        self.spellings.setdefault(spelling or value, (value, mode))
 
     def config_keys(self) -> list[str]:
-        """Every config key the generated file reads, in a stable order."""
-        ordered = list(self.keys.values()) + list(self.positional.values())
-        for user_key, password_key in self.userinfo.values():
-            ordered += [user_key] + ([password_key] if password_key else [])
-        return list(dict.fromkeys(ordered))
-
-    def _alloc(self, name: str) -> str:
-        used = self._all_keys()
-        base = _slug(name)
-        key = base
-        n = 2
-        while key in used:
-            key = f"{base}_{n}"
-            n += 1
-        return key
-
-    def add(self, name: str, value: object) -> None:
-        """Record a value found under a sensitive name, or an email address."""
-        if not isinstance(value, str) or not value:
-            return
-        if value in self.keys:
-            return
-        if len(value) >= MIN_SECRET_LENGTH or EMAIL_RE.fullmatch(value):
-            self.keys[value] = self._alloc(name)
-        elif value not in self.positional:
-            self.positional[value] = self._alloc(name)
-        self._compiled = None
-
-    def add_pair(self, name: str, raw_name: str, raw_value: str) -> None:
-        """Record a query or form ``name=value`` as it is written in the text."""
-        value = unquote_plus(raw_value)
-        if len(value) >= MIN_SECRET_LENGTH or EMAIL_RE.fullmatch(value):
-            self.add(name, value)
-            return
-        if not value:
-            return
-        needle = f"{raw_name}={raw_value}"
-        if needle not in self.pairs:
-            self.add(name, value)
-            self.pairs[needle] = (raw_name, self.positional[value])
-            self._compiled = None
-
-    def add_userinfo(self, raw: str) -> None:
-        """Record the ``user:password`` part of a URL; both are secrets."""
-        if raw in self.userinfo:
-            return
-        user_key = self._alloc("url_user")
-        # reserve the first key before choosing the second
-        self.userinfo[raw] = (user_key, None)
-        password_key = self._alloc("url_password") if ":" in raw else None
-        self.userinfo[raw] = (user_key, password_key)
-        self._compiled = None
-
-    def _compile(
-        self,
-    ) -> tuple[re.Pattern[str], list[Callable[[], list[_Part]]]] | None:
-        if self._compiled is not None:
-            return self._compiled
-        sources: list[str] = []
-        handlers: list[Callable[[], list[_Part]]] = []
-        for raw, (user_key, password_key) in self.userinfo.items():
-            sources.append(r"(?<=//)" + re.escape(raw) + r"(?=@)")
-            parts: list[_Part] = [_Ref(user_key, "quote")]
-            if password_key:
-                parts += [":", _Ref(password_key, "quote")]
-            handlers.append(lambda parts=parts: parts)
-        for needle, (raw_name, key) in self.pairs.items():
-            sources.append(
-                rf"(?<!{_VALUE_CHARS})" + re.escape(needle) + rf"(?!{_VALUE_CHARS})"
-            )
-            pair_parts: list[_Part] = [f"{raw_name}=", _Ref(key, "quote")]
-            handlers.append(lambda parts=pair_parts: parts)
-        forms: dict[str, tuple[str, bool]] = {}
-        for value, key in self.keys.items():
-            forms[value] = (key, False)
-            encoded = quote(value, safe="")
-            if encoded != value:
-                forms.setdefault(encoded, (key, True))
-        # longest first so a value is not split by a shorter one inside it
-        for form in sorted(forms, key=len, reverse=True):
-            key, encoded = forms[form]
-            sources.append(re.escape(form))
-            value_parts: list[_Part] = [_Ref(key, "quote" if encoded else "raw")]
-            handlers.append(lambda parts=value_parts: parts)
-        if not sources:
-            return None
-        pattern = re.compile(
-            "|".join(f"(?P<g{i}>{src})" for i, src in enumerate(sources))
-        )
-        self._compiled = (pattern, handlers)
-        return self._compiled
-
-    def _scan(self, text: str) -> list[_Part]:
-        compiled = self._compile()
-        if compiled is None:
-            return [text]
-        pattern, handlers = compiled
-        parts: list[_Part] = []
-        pos = 0
-        for match in pattern.finditer(text):
-            if match.start() > pos:
-                parts.append(text[pos : match.start()])
-            parts += handlers[int(match.lastgroup[1:])]()  # type: ignore[index]
-            pos = match.end()
-        if pos < len(text):
-            parts.append(text[pos:])
-        return parts
-
-    def _render(self, parts: Iterable[_Part]) -> str:
-        pieces: list[str] = []
-        literal = ""
-        for part in parts:
-            if isinstance(part, str):
-                literal += part
-                continue
-            if literal:
-                pieces.append(repr(literal))
-                literal = ""
-            if isinstance(part, _Code):
-                pieces.append(part.code)
-                continue
-            lookup = f"_config(ctx, {part.key!r})"
-            if part.mode == "quote":
-                self.needs_quote = True
-                lookup = f'quote({lookup}, safe="")'
-            elif part.mode == "json":
-                self.needs_json = True
-                lookup = f"json.dumps({lookup})"
-            pieces.append(lookup)
-        if literal or not pieces:
-            pieces.append(repr(literal))
-        return " + ".join(pieces)
+        return list(dict.fromkeys(self.keys.values()))
 
     def expression(self, text: str) -> str:
         """Python expression for ``text`` with each secret read from config."""
-        return self._render(self._scan(text))
-
-    def header_expression(self, name: str, value: str) -> str:
-        """Like ``expression``, for a header, whose name tells what it holds."""
-        if is_sensitive_name(name):
-            key = self.keys.get(value) or self.positional.get(value)
-            if key:
-                return self._render([_Ref(key)])
-        return self.expression(value)
-
-    def body_expression(self, body: str, mime_type: str = "") -> str:
-        """Python expression for a request body.
-
-        A JSON body is rewritten string by string on its parsed values, so
-        a secret holding quotes, backslashes or non-ASCII characters is found
-        although the text spells it with escapes, and its replacement is
-        written as a JSON string. Anything else is treated as text.
-        """
-        try:
-            parsed = json.loads(body)
-        except ValueError:
-            return self._multipart_expression(body, mime_type)
-        if not isinstance(parsed, (dict, list)):
-            return self.expression(body)
-        parts: list[_Part] = []
+        if not self.spellings:
+            return repr(text)
+        pattern = "|".join(
+            re.escape(s) for s in sorted(self.spellings, key=len, reverse=True)
+        )
+        pieces: list[str] = []
         pos = 0
-        key = ""
-        for match in _JSON_STRING.finditer(body):
-            parts += self._scan(body[pos : match.start()])
+        for match in re.finditer(pattern, text):
+            if match.start() > pos:
+                pieces.append(repr(text[pos : match.start()]))
+            value, mode = self.spellings[match.group()]
+            lookup = f"_config(ctx, {self.keys[value]!r})"
+            if mode == "quote":
+                self.needs_quote = True
+                lookup = f'quote({lookup}, safe="")'
+            elif mode == "json":
+                self.needs_json = True
+                lookup = f"json.dumps({lookup})[1:-1]"
+            pieces.append(lookup)
             pos = match.end()
-            decoded = json.loads(match.group())
-            if _FOLLOWED_BY_COLON.match(body, match.end()):
-                key = decoded  # a property name; its value comes next
-                parts.append(match.group())
-                continue
-            parts += self._json_value(decoded, key, match.group())
-        parts += self._scan(body[pos:])
-        return self._render(parts)
-
-    def _multipart_expression(self, body: str, mime_type: str) -> str:
-        """A multipart body keeps its boundaries and headers as literal text;
-        only the values of sensitive parts are read from config."""
-        parts: list[_Part] = []
-        pos = 0
-        for start, end, name in _multipart_values(body, mime_type):
-            secret = self.keys.get(body[start:end]) or self.positional.get(
-                body[start:end]
-            )
-            if secret and is_sensitive_name(name, SENSITIVE_BODY_KEY_PARTS):
-                parts += self._scan(body[pos:start])
-                parts.append(_Ref(secret))
-                pos = end
-        parts += self._scan(body[pos:])
-        return self._render(parts)
-
-    def _json_value(self, decoded: str, key: str, raw: str) -> list[_Part]:
-        if is_sensitive_name(key, SENSITIVE_BODY_KEY_PARTS):
-            secret = self.keys.get(decoded) or self.positional.get(decoded)
-            if secret:
-                return [_Ref(secret, "json")]
-        found = self._scan(decoded)
-        if any(not isinstance(p, str) for p in found):
-            self.needs_json = True
-            return [_Code(f"json.dumps({self._render(found)})")]
-        return [raw]
+        if pos < len(text) or not pieces:
+            pieces.append(repr(text[pos:]))
+        return " + ".join(pieces)
 
     def redact(self, text: str) -> str:
-        """``text`` with each secret shown as ``<key>``, for comments and names."""
-        return "".join(
-            f"<{p.key}>" if isinstance(p, _Ref) else p
-            for p in self._scan(text)
-            if isinstance(p, (str, _Ref))
-        )
-
-
-_BOUNDARY_PARAM = re.compile(r'boundary="?([^";]+)"?', re.I)
-_PART_NAME = re.compile(r'(?<![\w-])name="([^"]*)"', re.I)
-
-
-def _multipart_values(body: str, mime_type: str) -> list[tuple[int, int, str]]:
-    """Locate the parts of a multipart text body.
-
-    The boundary comes from ``mime_type``; without one, the first line of the
-    body (``--boundary``) gives it. Returns ``(start, end, name)`` for each
-    part that has a ``name``, where ``body[start:end]`` is the part's value
-    without the line break that precedes the next boundary. Anything that
-    doesn't look like multipart gives an empty list.
-    """
-    found = _BOUNDARY_PARAM.search(mime_type)
-    if found:
-        boundary = found.group(1)
-    elif body.startswith("--"):
-        boundary = body.split("\n", 1)[0].rstrip("\r")[2:]
-    else:
-        return []
-    delimiter = f"--{boundary}"
-    if not boundary or delimiter not in body:
-        return []
-    values = []
-    pos = body.find(delimiter)
-    while pos != -1:
-        start = pos + len(delimiter)
-        if body.startswith("--", start):
-            break  # the closing delimiter
-        following = body.find(delimiter, start)
-        end = len(body) if following == -1 else following
-        head_end = -1
-        for blank in ("\r\n\r\n", "\n\n"):
-            at = body.find(blank, start, end)
-            if at != -1 and (head_end == -1 or at < head_end):
-                head_end, blank_len = at, len(blank)
-        if head_end != -1:
-            name = _PART_NAME.search(body, start, head_end)
-            value_end = end
-            for newline in ("\r\n", "\n"):
-                if following != -1 and body.endswith(newline, head_end, end):
-                    value_end = end - len(newline)
-                    break
-            if name:
-                values.append((head_end + blank_len, value_end, name.group(1)))
-        pos = following
-    return values
-
-
-def _collect_json_secrets(
-    value: object, secrets: Secrets, key: str | None = None
-) -> None:
-    if isinstance(value, dict):
-        for k, v in value.items():
-            _collect_json_secrets(v, secrets, k)
-    elif isinstance(value, list):
-        for v in value:
-            _collect_json_secrets(v, secrets, key)
-    elif (
-        isinstance(value, str)
-        and key
-        and is_sensitive_name(key, SENSITIVE_BODY_KEY_PARTS)
-    ):
-        secrets.add(key, value)
+        """``text`` with each secret shown as ``<key>``, for comments."""
+        for spelling, (value, _) in sorted(
+            self.spellings.items(), key=lambda item: len(item[0]), reverse=True
+        ):
+            text = text.replace(spelling, f"<{self.keys[value]}>")
+        return text
 
 
 def _collect_pairs(text: str, secrets: Secrets) -> None:
     """Record sensitive ``name=value`` pairs of a query or form string."""
-    for raw_pair in text.split("&"):
-        raw_name, equals, raw_value = raw_pair.partition("=")
-        if not equals:
-            continue
+    for pair in text.split("&"):
+        raw_name, equals, raw_value = pair.partition("=")
         name = unquote_plus(raw_name)
-        if is_sensitive_name(name, SENSITIVE_BODY_KEY_PARTS):
-            secrets.add_pair(name, raw_name, raw_value)
+        if equals and is_sensitive_name(name):
+            secrets.add(name, unquote_plus(raw_value), raw_value, "quote")
 
 
-def _collect_multipart(body: str, mime_type: str, secrets: Secrets) -> bool:
-    """Record sensitive parts of a multipart body; False if it isn't one."""
-    values = _multipart_values(body, mime_type)
-    for start, end, name in values:
-        if is_sensitive_name(name, SENSITIVE_BODY_KEY_PARTS):
-            secrets.add(name, body[start:end])
-    return bool(values)
+def _collect_json(value: object, secrets: Secrets, key: str = "") -> None:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _collect_json(v, secrets, k)
+    elif isinstance(value, list):
+        for v in value:
+            _collect_json(v, secrets, key)
+    elif isinstance(value, str) and is_sensitive_name(key):
+        secrets.add(key, value, json.dumps(value)[1:-1], "json")
 
 
 def collect_secrets(requests: Iterable[Request]) -> Secrets:
-    """Find the values in the requests that must not appear in the output."""
+    """Find the values under credential-like names in headers, queries and bodies."""
     secrets = Secrets()
     for request in requests:
         for name, value in request.headers.items():
             if is_sensitive_name(name):
                 secrets.add(name, value)
-        parts = urlsplit(request.url)
-        userinfo = parts.netloc.rpartition("@")[0]
-        if userinfo:
-            secrets.add_userinfo(userinfo)
-        _collect_pairs(parts.query, secrets)
-        if request.body is not None:
+        _collect_pairs(urlsplit(request.url).query, secrets)
+        if request.body:
             try:
-                _collect_json_secrets(json.loads(request.body), secrets)
+                _collect_json(json.loads(request.body), secrets)
             except ValueError:
-                if not _collect_multipart(request.body, request.mime_type, secrets):
-                    _collect_pairs(request.body, secrets)
-        for text in [request.url, request.body or "", *request.headers.values()]:
-            for email in EMAIL_RE.findall(text):
-                secrets.add("email", email)
+                _collect_pairs(request.body, secrets)
     return secrets
 
 
-def _page_index(har: dict[str, Any]) -> dict[str, tuple[int, str]]:
-    return {
-        page["id"]: (n, page.get("title", page["id"]))
-        for n, page in enumerate(har["log"].get("pages", []), start=1)
-    }
+def _status(entry: dict[str, Any]) -> int:
+    return int(entry["response"].get("status") or 0)
 
 
-def _host_report(entries: Iterable[dict[str, Any]]) -> tuple[Counter[str], int, str]:
-    hosts: Counter[str] = Counter()
-    static = 0
-    for entry in entries:
-        if is_static(entry):
-            static += 1
-        else:
-            hosts[_netloc(entry["request"]["url"])] += 1
-    lines = [f"  {n:5d}  {host}" for host, n in hosts.most_common()]
-    return hosts, static, "\n".join(lines)
-
-
-def _is_redirect(entry: dict[str, Any]) -> bool:
-    # A recorded 304 depends on browser cache state; it carries no destination
-    status = _status(entry)
-    return 300 <= status < 400 and status != 304
+def _final_status(status: int) -> str:
+    # a recorded 304 depends on browser cache state; a replay may get 200
+    return "[200, 304]" if status == 304 else repr(status)
 
 
 def _redirect_target(entry: dict[str, Any]) -> str | None:
-    """The absolute URL a redirect entry points to, if the HAR says."""
+    status = _status(entry)
+    if not (300 <= status < 400) or status == 304:
+        return None
     response = entry["response"]
     target = response.get("redirectURL")
     if not target:
@@ -716,106 +302,8 @@ def _redirect_target(entry: dict[str, Any]) -> str | None:
             if header["name"].lower() == "location":
                 target = header["value"]
                 break
-    if not target:
-        return None
     # Location may be relative to the request URL
-    return urljoin(entry["request"]["url"], target)
-
-
-class _EntryIndex:
-    """Finds the entry that a redirect led to, without rescanning the HAR.
-
-    A HAR doesn't say which entry was a redirect's hop. The rule never picks
-    the wrong entry. If the destination URL occurs exactly once among the later
-    entries, that entry is the hop. If it occurs zero or several times, the hop
-    is unknown and the caller reports the redirect as not verified.
-    """
-
-    def __init__(self, entries: Sequence[dict[str, Any]]) -> None:
-        self._by_url: dict[str, list[int]] = {}
-        for i, entry in enumerate(entries):
-            if _status(entry) > 0:
-                url = urldefrag(entry["request"]["url"]).url
-                self._by_url.setdefault(url, []).append(i)
-
-    def hop_after(self, url: str, position: int) -> int | None:
-        positions = self._by_url.get(urldefrag(url).url, [])
-        later = positions[bisect_right(positions, position) :]
-        return later[0] if len(later) == 1 else None
-
-
-@dataclass
-class _Chain:
-    hops: list[int]  # entry positions, first request first
-    # the first unlisted destination, or a note that the chain is too long
-    blocked_host: str | None = None
-    verified: bool = True
-
-
-def _trace_redirects(
-    entries: Sequence[dict[str, Any]],
-    start: int,
-    index: _EntryIndex,
-    allowed: _HostMatcher,
-) -> _Chain:
-    """Follow the recorded redirects from ``entries[start]`` and check each hop.
-
-    Every destination is host-checked from the URL the response names, so an
-    unlisted host is caught even when the HAR can't tell which entry was the
-    hop.
-    """
-    chain = _Chain(hops=[start])
-    position = start
-    while _is_redirect(entries[position]):
-        target = _redirect_target(entries[position])
-        if target is None:
-            chain.verified = False
-            break
-        if not allowed(target):
-            chain.blocked_host = _netloc(target)
-            break
-        # Past the cap the walk stops, so the converter can't say where the
-        # chain ends, and it might reach an unlisted host. Browsers stop at 20
-        # hops, so such chains are rare. The replay never follows them, and the
-        # header lists them with the other redirects not followed.
-        if len(chain.hops) > MAX_REDIRECT_HOPS:
-            chain.blocked_host = f"(chain over {MAX_REDIRECT_HOPS} hops)"
-            break
-        following = index.hop_after(target, position)
-        if following is None:
-            # The host is fine but the HAR doesn't show, or doesn't show
-            # unambiguously, where it goes next
-            chain.verified = False
-            break
-        chain.hops.append(following)
-        position = following
-    return chain
-
-
-def _cookie_names(entry: dict[str, Any]) -> list[str]:
-    request = entry["request"]
-    names = [c["name"] for c in request.get("cookies", [])]
-    if not names:
-        for header in request.get("headers", []):
-            if header["name"].lower() == "cookie":
-                names = [
-                    pair.partition("=")[0].strip()
-                    for pair in header["value"].split(";")
-                    if pair.strip()
-                ]
-    return names
-
-
-def _set_cookie_names(entry: dict[str, Any]) -> list[str]:
-    response = entry["response"]
-    names = [c["name"] for c in response.get("cookies", [])]
-    if not names:
-        names = [
-            h["value"].partition("=")[0].strip()
-            for h in response.get("headers", [])
-            if h["name"].lower() == "set-cookie"
-        ]
-    return names
+    return urljoin(entry["request"]["url"], target) if target else None
 
 
 def select_requests(
@@ -824,39 +312,23 @@ def select_requests(
     include_static: bool = False,
     source_name: str = "HAR",
 ) -> Journey:
-    """Pick the entries to replay and report what was dropped or changed.
+    """Pick the entries to replay, in recorded order.
 
-    Entries are walked once in recorded order. Aborted entries (status 0 or
-    less) are skipped. A redirect chain is checked hop by hop, and the replay
-    handles it in one of three ways:
-
-    - a hop leads to an unlisted host: the first request is kept, does not
-      follow the redirect, and expects the recorded 3xx;
-    - every hop is listed and present: the chain collapses into the first
-      request, which follows it and expects the final status;
-    - the next hop can't be traced: the request follows the redirect and the
-      redirect is reported as not verified.
-
-    Args:
-        har: the parsed HAR.
-        hosts: glob patterns of the hosts to keep.
-        include_static: keep page assets and CORS preflights.
-        source_name: name shown in reports.
-
-    Returns:
-        The selected requests and what was left out.
+    A redirect is replayed as one request that follows it. Its later hops,
+    found by URL in the HAR, are not emitted again, and the request expects
+    the status of the last hop. Hosts are not checked along the chain.
     """
-    entries = sorted(har["log"]["entries"], key=_started_at)
-    pages = _page_index(har)
-    allowed = _HostMatcher(hosts)
-    index = _EntryIndex(entries)
+    hosts = list(hosts)
+    entries = sorted(
+        har["log"]["entries"],
+        key=lambda e: datetime.fromisoformat(e["startedDateTime"]),
+    )
+    pages = {
+        page["id"]: (n, page.get("title", page["id"]))
+        for n, page in enumerate(har["log"].get("pages", []), start=1)
+    }
     journey = Journey(source_name=source_name)
     consumed: set[int] = set()
-    # Only responses the replay receives count as setting a cookie. A response
-    # from a dropped host or a static asset never reaches the journey's cookie
-    # jar, so a later request that needs it is reported too. This is stricter
-    # than "no earlier Set-Cookie in the HAR" on purpose.
-    set_names: set[str] = set()
 
     for position, entry in enumerate(entries):
         if position in consumed or _status(entry) <= 0:
@@ -865,7 +337,7 @@ def select_requests(
         if not include_static and is_static(entry):
             journey.dropped_static += 1
             continue
-        if not allowed(request["url"]):
+        if not host_allowed(request["url"], hosts):
             journey.dropped_hosts[_netloc(request["url"])] += 1
             continue
         method = request["method"].lower()
@@ -877,111 +349,73 @@ def select_requests(
             )
             continue
 
-        replayed = [position]
+        hop = position
+        expected = _final_status(_status(entry))
+        while (target := _redirect_target(entries[hop])) is not None:
+            following = next(
+                (
+                    i
+                    for i in range(hop + 1, len(entries))
+                    if i not in consumed
+                    and urldefrag(entries[i]["request"]["url"]).url
+                    == urldefrag(target).url
+                ),
+                None,
+            )
+            if following is None:
+                expected = UNKNOWN_REDIRECT_STATUS
+                break
+            consumed.add(following)
+            hop = following
+            expected = _final_status(_status(entries[hop]))
 
-        status = _status(entry)
-        follow = True
-        expected: str
-        if _is_redirect(entry):
-            chain = _trace_redirects(entries, position, index, allowed)
-            # Later hops are part of this request's replay, so they are not
-            # emitted again on their own
-            consumed.update(chain.hops[1:])
-            if chain.blocked_host is None:
-                replayed = chain.hops
-            recorded = Redirect(method.upper(), request["url"], status)
-            if chain.blocked_host is not None:
-                follow = False
-                expected = repr(status)
-                recorded.host = chain.blocked_host
-                journey.not_followed.append(recorded)
-            elif chain.verified:
-                expected = _final_status(_status(entries[chain.hops[-1]]))
-            else:
-                expected = UNVERIFIED_EXPECTED_STATUS
-                journey.not_verified.append(recorded)
-        else:
-            expected = _final_status(status)
-
-        # Every hop of a followed chain is replayed with its own cookies, so
-        # each is checked against what the responses before it set
-        for hop in replayed:
-            for name in _cookie_names(entries[hop]):
-                if name not in set_names and name not in journey.initial_cookies:
-                    journey.initial_cookies.append(name)
-            set_names.update(_set_cookie_names(entries[hop]))
-        post_data = request.get("postData")
+        post_data = request.get("postData") or {}
         page_no, page_title = pages.get(entry.get("pageref"), (0, ""))
         journey.requests.append(
             Request(
-                entry=entry,
                 method=method,
                 url=request["url"],
                 headers=set_request_headers_dict(entry),
-                body=post_data.get("text") if post_data else None,
-                mime_type=(post_data or {}).get("mimeType") or "",
+                body=post_data.get("text"),
                 expected_status=expected,
-                follow_redirects=follow,
                 page_no=page_no,
-                page_title=page_title,
+                page_title=page_title or "",
             )
         )
-
-    if journey.requests:
-        journey.gaps_s = _recorded_gaps(journey.requests)
     return journey
 
 
-def _final_status(status: int) -> str:
-    # a recorded 304 depends on browser cache state; a replay may get 200
-    return "[200, 304]" if status == 304 else repr(status)
+def _transaction_name(request: Request) -> str:
+    # no query string, so repeated calls aggregate under one name
+    path = urlsplit(request.url).path or "/"
+    name = f"{request.method.upper()} {_netloc(request.url)}{path}"
+    return f"Page {request.page_no} | {name}" if request.page_no else name
 
 
-def _recorded_gaps(requests: Sequence[Request]) -> list[float]:
-    """Seconds from each request's start to the next one's; 0 for the last."""
-    gaps = []
-    for current, following in zip(requests, requests[1:]):
-        gap = _started_at(following.entry) - _started_at(current.entry)
-        gaps.append(round(max(gap.total_seconds(), 0.0), 3))
-    return [*gaps, 0.0]
-
-
-def _transaction_name(request: Request, secrets: Secrets) -> str:
-    parts = urlsplit(request.url)
-    # no query string, so repeated calls aggregate under one name, and no
-    # user:password@, which is a credential
-    target = f"{request.method.upper()} {_netloc(request.url)}{parts.path or '/'}"
-    if request.page_no:
-        target = f"Page {request.page_no} | {target}"
-    return secrets.redact(target)
-
-
-def _render_headers(headers: dict[str, str], secrets: Secrets) -> str:
-    if not headers:
-        return "{}"
-    lines = "".join(
-        f"                    {name!r}: {secrets.header_expression(name, value)},\n"
-        for name, value in headers.items()
-    )
-    return "{\n" + lines + "                }"
-
-
-def _render_request(request: Request, index: int, n: int, secrets: Secrets) -> str:
+def _render_request(request: Request, secrets: Secrets) -> str:
+    headers = "{}"
+    if request.headers:
+        headers = (
+            "{\n"
+            + "".join(
+                f"                    {name!r}: {secrets.expression(value)},\n"
+                for name, value in request.headers.items()
+            )
+            + "                }"
+        )
     body = ""
     if request.body is not None:
-        body = f"                data={secrets.body_expression(request.body, request.mime_type)},\n"
-    redirects = ""
-    if not request.follow_redirects:
-        redirects = "                allow_redirects=False,\n"
-    return TEMPLATE.render(
-        name=repr(_transaction_name(request, secrets)),
-        method=request.method,
-        url=secrets.expression(request.url),
-        headers=_render_headers(request.headers, secrets),
-        body=body,
-        redirects=redirects,
-        expected_status=request.expected_status,
-        separation=f"SEPARATION_S or RECORDED_GAPS_S_c{n}[{index}]",
+        body = f"                data={secrets.expression(request.body)},\n"
+    return (
+        "    async with ensure_fixed_separation(SEPARATION_S):\n"
+        f"        async with ctx.transaction({_transaction_name(request)!r}):\n"
+        f"            resp = await ctx.http.{request.method}(\n"
+        f"                {secrets.expression(request.url)},\n"
+        f"                headers={headers},\n"
+        f"{body}"
+        "            )\n"
+        f"            check_status_code(resp, {request.expected_status})\n"
+        "\n"
     )
 
 
@@ -989,13 +423,7 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _comment_block(lines: Iterable[str]) -> str:
-    # every line is cleaned here, so no header value can end its comment
-    return "".join(f"# {_clean(line)}".rstrip() + "\n" for line in lines)
-
-
 def _header_lines(journeys: Sequence[Journey], secrets: Secrets) -> list[str]:
-    names = ", ".join(j.source_name for j in journeys)
     kept: Counter[str] = Counter()
     dropped: Counter[str] = Counter()
     for journey in journeys:
@@ -1004,13 +432,12 @@ def _header_lines(journeys: Sequence[Journey], secrets: Secrets) -> list[str]:
     static = sum(j.dropped_static for j in journeys)
 
     header = [
-        f"Generated by `mite convert` from {names}.",
+        f"Generated by `mite convert` from {', '.join(j.source_name for j in journeys)}.",
         "",
-        # Redaction is best effort by design. The converter can't catch a
-        # secret in a field or format it doesn't know, so the file says so first.
-        "Redaction is best effort: it only works on known field names and",
-        "formats. This file is a starting point to review and edit. Check it",
-        "for credentials before you share or commit it.",
+        "This file is a starting point to review and edit. Redaction is best",
+        "effort: check it for credentials before you share or commit it.",
+        "Cookies are not replayed; record from a fresh browser session so the",
+        "journey sets its own.",
         "",
         f"Kept {_plural(sum(kept.values()), 'request')} to:",
         *[f"  {host} ({n})" for host, n in kept.most_common()],
@@ -1026,96 +453,23 @@ def _header_lines(journeys: Sequence[Journey], secrets: Secrets) -> list[str]:
             " to hosts not in --allow-host:"
         )
         header += [f"  {host} ({n})" for host, n in dropped.most_common()]
-
-    not_followed = [r for j in journeys for r in j.not_followed]
-    if not_followed:
-        header += [
-            "",
-            "Redirects not followed, because the destination host is not in",
-            "--allow-host or the chain is too long to check. These requests",
-            "expect the recorded redirect status; add the host to --allow-host",
-            "to follow them:",
-        ]
-        header += [
-            secrets.redact(f"  {r.method} {r.url} -> {r.host} ({r.status})")
-            for r in not_followed
-        ]
-    not_verified = [r for j in journeys for r in j.not_verified]
-    if not_verified:
-        header += [
-            "",
-            "Redirect not verified: the recording doesn't show, or doesn't show",
-            "unambiguously, where these lead next, so the replay follows them",
-            "and could reach a host you did not choose:",
-        ]
-        header += [
-            secrets.redact(f"  {r.method} {r.url} ({r.status})") for r in not_verified
-        ]
-    for journey in journeys:
-        if journey.initial_cookies:
-            header += [
-                "",
-                f"{journey.source_name} sent cookies that no earlier response",
-                "set, so they came from before the recording and are not replayed:",
-                "  " + ", ".join(journey.initial_cookies),
-                "If the journey needs them, record from a fresh browser session.",
-            ]
     header.append("")
     config_keys = secrets.config_keys()
     if config_keys:
         header += [
-            "Values that looked like credentials or personal data were removed",
-            "from the recording. Set them before running:",
+            "Values that looked like credentials were removed. Set them before",
+            "running:",
             *[f"  export MITE_CONF_{key}=..." for key in config_keys],
-            "Tokens the application issues during the journey, for example at",
-            "login, must be set the same way for now.",
             "",
         ]
     header += [
         "Run a journey once:",
         "  mite journey <module>:journey_c0 --runs=1",
-        "Run all of them under load (edit TARGET_TPS_cN and DURATION_S below):",
+        "Run all of them under load (edit the settings below):",
         "  mite scenario <module>:scenario",
         "<module> is this file's name without .py; run from its directory.",
     ]
     return header
-
-
-def _render_constants(journeys: Sequence[Journey]) -> str:
-    out = (
-        "# Load settings: edit these to change the test.\n"
-        "# The minimum seconds each request lasts. 0 uses the gaps between\n"
-        "# requests as recorded (RECORDED_GAPS_S_cN).\n"
-        "SEPARATION_S = 1\n"
-        "DURATION_S = 300\n"
-        "\n"
-    )
-    for n, journey in enumerate(journeys):
-        out += (
-            f"# Requests per second across all running copies of journey_c{n}.\n"
-            f"TARGET_TPS_c{n} = 1  # default; edit to change the rate\n"
-            f"# Seconds from each request of journey_c{n} to the next, as recorded.\n"
-            f"RECORDED_GAPS_S_c{n} = {journey.gaps_s!r}\n"
-            "\n"
-        )
-    return out
-
-
-SCENARIO_HELPERS = '''\
-def _journeys_running(target_tps, gaps):
-    """Journeys to run at once so all of them make about ``target_tps``.
-
-    One journey makes len(gaps) requests in at least SEPARATION_S seconds
-    each, or the recorded gaps when SEPARATION_S is 0. Both are read when this
-    runs, so editing the constants above needs no regeneration.
-    """
-    requests = len(gaps)
-    seconds = SEPARATION_S * requests if SEPARATION_S else sum(gaps)
-    if not seconds:
-        # no separation to size a journey by; run one at a time
-        return 1
-    return max(1, math.ceil(target_tps * seconds / requests))
-'''
 
 
 def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
@@ -1125,7 +479,7 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
     for n, journey in enumerate(journeys):
         body += f"@mite_http\nasync def journey_c{n}(ctx):\n"
         page_no = None
-        for i, request in enumerate(journey.requests):
+        for request in journey.requests:
             if request.page_no != page_no:
                 page_no = request.page_no
                 if page_no:
@@ -1133,24 +487,19 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
                     body += f"    # Page {page_no}: {title}\n"
                 else:
                     body += "    # Requests not linked to a page\n"
-            body += _render_request(request, i, n, secrets)
+            body += _render_request(request, secrets)
         body = body.rstrip("\n") + "\n\n\n"
     body += "def scenario():\n    return [\n"
     for n in range(len(journeys)):
         body += (
-            "        [\n"
-            f'            f"{{__name__}}:journey_c{n}",\n'
-            "            None,\n"
-            "            Constant(\n"
-            "                duration=DURATION_S,\n"
-            f"                tps=_journeys_running(TARGET_TPS_c{n}, RECORDED_GAPS_S_c{n}),\n"
-            "            ),\n"
-            "        ],\n"
+            f'        [f"{{__name__}}:journey_c{n}", None,'
+            " Constant(duration=DURATION_S, tps=TPS)],\n"
         )
     body += "    ]\n"
 
-    stdlib = ["import json"] if secrets.needs_json else []
-    stdlib.append("import math")
+    stdlib = []
+    if secrets.needs_json:
+        stdlib.append("import json")
     if secrets.needs_quote:
         stdlib.append("from urllib.parse import quote")
     mite_imports = [
@@ -1163,10 +512,17 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
     if config_keys:
         mite_imports.insert(1, "from mite.exceptions import MiteError")
 
-    out = _comment_block(_header_lines(journeys, secrets)) + "\n"
-    out += "\n".join(stdlib + [""] + mite_imports) + "\n\n\n"
-    out += _render_constants(journeys) + "\n"
-    out += SCENARIO_HELPERS + "\n\n"
+    out = "".join(
+        f"# {_clean(line)}".rstrip() + "\n" for line in _header_lines(journeys, secrets)
+    )
+    out += "\n" + "\n".join(stdlib + [""] * bool(stdlib) + mite_imports) + "\n\n\n"
+    out += (
+        "# Load settings: edit these to change the test.\n"
+        "SEPARATION_S = 1  # minimum seconds each request takes\n"
+        "DURATION_S = 300\n"
+        "TPS = 1  # journeys started per second, for each journey\n"
+        "\n\n"
+    )
     if config_keys:
         out += (
             "def _config(ctx, key):\n"
@@ -1179,38 +535,37 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
     return out + body
 
 
-def _load(path: str | os.PathLike[str]) -> dict[str, Any]:
-    with open(path, "r") as f:
-        return json.load(f)
+def _without_nulls(obj: dict[str, Any]) -> dict[str, Any]:
+    """Drop null values, so a JSON null means the same as an absent key."""
+    return {key: value for key, value in obj.items() if value is not None}
 
 
-def _write_new(path: str | os.PathLike[str], text: str) -> None:
-    """Create ``path`` with ``text``, mode 0600, and never overwrite.
+def _load(path: Path) -> dict[str, Any]:
+    with open(path, "r", encoding="utf-8") as f:
+        try:
+            har = json.load(f, object_hook=_without_nulls)
+        except json.JSONDecodeError as error:
+            raise HarConversionError(
+                f"{path} is not valid JSON: {error.msg}: line {error.lineno}"
+                f" column {error.colno}"
+            ) from None
+        except UnicodeDecodeError as error:
+            raise HarConversionError(f"{path} is not valid JSON: {error}") from None
+    log = har.get("log") if isinstance(har, dict) else None
+    if not isinstance(log, dict) or not isinstance(log.get("entries"), list):
+        raise HarConversionError(f"{path} is not a HAR recording: it has no log.entries")
+    return har
 
-    ``O_EXCL`` refuses an existing file. The write is not atomic, but a
-    failed write removes the partial file, so a retry isn't blocked by it.
-    The mode is 0600 because the file can hold hostnames and request shapes
-    from a private system. The plan gives this to the command in Phase 3; it
-    lives here so the command can reuse it.
-    """
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        raise HarConversionError(
-            f"{path} already exists; refusing to overwrite"
-        ) from None
-    except OSError as error:
-        raise HarConversionError(
-            f"could not write {path}: {error.strerror or error}; nothing was written"
-        ) from error
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-    except OSError as error:
-        Path(path).unlink(missing_ok=True)
-        raise HarConversionError(
-            f"could not write {path}: {error.strerror or error}; nothing was written"
-        ) from error
+
+def _host_counts(har: dict[str, Any]) -> tuple[Counter[str], int]:
+    hosts: Counter[str] = Counter()
+    static = 0
+    for entry in har["log"]["entries"]:
+        if is_static(entry):
+            static += 1
+        else:
+            hosts[_netloc(entry["request"]["url"])] += 1
+    return hosts, static
 
 
 def har_convert_to_mite(
@@ -1221,26 +576,20 @@ def har_convert_to_mite(
 ) -> Conversion:
     """Convert HAR files to a file of ``mite_http`` journeys and a scenario.
 
-    Each HAR becomes one journey, ``journey_c0``, ``journey_c1`` and so on,
-    with its own ``TARGET_TPS_cN`` and ``RECORDED_GAPS_S_cN`` constants.
-    The shared ``SEPARATION_S`` sets the minimum time each request lasts;
-    0 uses the recorded gaps. Nothing is written when the conversion fails.
+    Each HAR becomes one journey, ``journey_c0``, ``journey_c1`` and so on.
+    Nothing is written when the conversion fails.
 
     Args:
         file_names: a HAR path, or several, one journey each.
-        converted_file_name: the file to create. It must not exist; it is
-            written with mode 0600.
+        converted_file_name: the file to create. It must not exist.
         hosts: glob patterns of the hosts to keep, such as
             ``*.example.com``. Without them nothing is written and the error
             lists the hosts in the recording.
         include_static: keep page assets and CORS preflights.
 
-    Returns:
-        The journeys that were written.
-
     Raises:
-        HarConversionError: no hosts given, no request matched, or the
-            destination exists.
+        HarConversionError: the HAR is malformed, no hosts were given, no
+            request matched, or the destination exists.
     """
     if isinstance(file_names, (str, os.PathLike)):
         file_names = [file_names]
@@ -1252,9 +601,11 @@ def har_convert_to_mite(
         seen: Counter[str] = Counter()
         static = 0
         for har in hars:
-            counts, n_static, _ = _host_report(har["log"]["entries"])
+            counts, n_static = _host_counts(har)
             seen.update(counts)
             static += n_static
+        if not seen and not static:
+            raise HarConversionError(f"{names} has no requests; nothing was written")
         report = "\n".join(f"  {n:5d}  {host}" for host, n in seen.most_common())
         top = seen.most_common(1)[0][0] if seen else "HOST"
         raise HarConversionError(
@@ -1264,19 +615,38 @@ def har_convert_to_mite(
             "Choose the hosts you want to test, for example: "
             f"mite convert --allow-host={top} {paths[0]} {converted_file_name}"
         )
-
-    journeys = [
-        select_requests(har, hosts, include_static, source_name=path.name)
-        for har, path in zip(hars, paths)
-    ]
-    # A HAR with nothing kept would give an empty journey; skip it, and fail
-    # only if no HAR gave anything
-    journeys = [j for j in journeys if j.requests]
-    if not journeys:
+    try:
+        journeys = [
+            select_requests(har, hosts, include_static, path.name)
+            for har, path in zip(hars, paths)
+        ]
+        # A HAR with nothing kept would give an empty journey; skip it, and
+        # fail only if no HAR gave anything
+        journeys = [j for j in journeys if j.requests]
+        if not journeys:
+            raise HarConversionError(
+                f"no requests in {names} match --allow-host={','.join(hosts)};"
+                " nothing was written"
+            )
+        secrets = collect_secrets(r for j in journeys for r in j.requests)
+        text = _render_file(journeys, secrets)
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        # The HAR is only lightly checked up front; anything else malformed
+        # surfaces here
+        detail = f"missing field {error}" if isinstance(error, KeyError) else error
         raise HarConversionError(
-            f"no requests in {names} match --allow-host={','.join(hosts)};"
-            " nothing was written"
-        )
-    secrets = collect_secrets([r for j in journeys for r in j.requests])
-    _write_new(converted_file_name, _render_file(journeys, secrets))
+            f"{names} is not a valid HAR: {_clean(str(detail))}"
+        ) from error
+
+    try:
+        with open(converted_file_name, "x", encoding="utf-8") as f:
+            f.write(text)
+    except FileExistsError:
+        raise HarConversionError(
+            f"{converted_file_name} already exists; refusing to overwrite"
+        ) from None
+    except OSError as error:
+        raise HarConversionError(
+            f"could not write {converted_file_name}: {error.strerror or error}"
+        ) from error
     return Conversion(journeys)

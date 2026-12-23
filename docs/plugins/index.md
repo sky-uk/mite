@@ -21,6 +21,7 @@ websocket
 browser
 recorder
 influxdb
+convert
 selenium
 httpperf
 ```

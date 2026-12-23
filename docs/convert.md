@@ -1,0 +1,225 @@
+# Convert a recording to a journey
+
+`mite convert` turns a recording of a user session into a mite journey. You
+record the session, convert it, set the credentials, and run the result.
+
+```console
+mite convert --allow-host=api.shop.example session.har journey.py
+```
+
+The command writes a [`mite_http`](plugins/http) journey and a scenario to
+`journey.py`. It takes the input type from the extension of each source.
+Give several HAR files to get one journey per file in the same output:
+
+```console
+mite convert --allow-host=api.shop.example user1.har user2.har journey.py
+```
+
+The output is a starting point, not a finished test. The converter handles
+the common cases; review and edit what it writes.
+
+## Which route fits
+
+```text
+.har ──────────────────────────────────────► mite_http       (available)
+.py (Playwright) ─► run it to record a HAR ─► mite_http       (available)
+.py (Playwright codegen) ─────────────────► mite_playwright (not available yet)
+```
+
+| You have | You want | Route |
+|---|---|---|
+| A HAR file from browser developer tools | `mite_http` requests | `mite convert --allow-host=HOSTS FILE.har DEST` |
+| A Playwright script (`.py`) | `mite_http` requests | Record a HAR with it (see [Record with Playwright](#record-with-playwright)), then convert the HAR. |
+| A Playwright codegen script (`.py`) | `mite_playwright` | Not available yet. `mite convert` says so and writes nothing. |
+
+## Install
+
+`mite convert` comes with a plain `pip install mite`. Converting a HAR needs
+no extra. Running the generated journey needs `mite[http]`. Recording with
+Playwright needs `mite[playwright]` and `playwright install chromium`.
+
+## 1. Record
+
+1. Open Chrome DevTools (F12) and select the **Network** tab.
+2. Select **Preserve log**. Set the filter to **All**, not Fetch/XHR, so
+   page loads are recorded too.
+3. Click through the journey you want to test.
+4. Right-click the request list and choose **Save all as HAR (sanitized)**.
+
+A HAR file holds everything the browser sent, including tokens and email
+addresses. Keep it private and don't commit it.
+
+### Record with Playwright
+
+Add `record_har_path` to each `new_context` call in your script and run it
+once. Playwright writes the HAR when the context closes:
+
+```python
+context = await browser.new_context(record_har_path="journey.har")
+...
+await context.close()
+```
+
+Keep the `.har` extension, not `.zip`, and don't set
+`record_har_content="attach"`: the converter reads the request bodies from
+the HAR itself. A script with several contexts writes one HAR per context;
+pass them all to `mite convert` to get one journey each.
+
+Playwright groups all navigations in one tab under a single page, so the
+transactions of such a journey share one `Page 1` prefix.
+
+## 2. Convert
+
+`--allow-host` is required. Run the command without it first: it writes
+nothing and lists the hosts in the recording, with request counts:
+
+```console
+$ mite convert session.har journey.py
+mite: no --allow-host given; nothing was written
+
+Hosts in session.har (request counts, 61 static assets not counted):
+     27  api.shop.example
+      3  www.shop.example
+     13  cdn.consent-vendor.example
+      ...
+
+Choose the hosts you want to test, for example: mite convert --allow-host=api.shop.example session.har journey.py
+```
+
+Then convert again, keeping only the hosts you own and want to test. Give
+several hosts as one comma-separated list. `*` matches any part of a name:
+
+```console
+mite convert --allow-host=api.shop.example,www.shop.example session.har journey.py
+mite convert --allow-host='*.shop.example' session.har journey.py
+```
+
+Quote a glob. Without quotes your shell expands the `*` itself, and zsh
+refuses to run the command when nothing matches. Plain host names need no
+quotes.
+
+The converter drops requests to all other hosts, such as analytics, consent
+banners and chat widgets, and names them in the header of the file. It also
+drops static assets and CORS preflights. Static assets are images, CSS,
+JavaScript and fonts. Add `--include-static` to keep them.
+
+| Option | What it does |
+|---|---|
+| `--allow-host=HOSTS` | Required. The hosts to keep, comma separated; globs such as `*.shop.example` and `host:8000` work. |
+| `--include-static` | Keep static assets and CORS preflights on the kept hosts. |
+| `--to=http` | The only target for a `.har`, and the default. `--to=playwright` and `--to=browser` are errors for a HAR, because it has no page. |
+
+`DEST` must not exist, because the command never overwrites a file. The
+file can hold host names and request shapes from a private system; keep it
+private.
+
+### Redirects
+
+A redirect is replayed as one request that follows it. The later hops of the
+chain are not repeated, and the request expects the status of the last hop.
+If the recording doesn't show where a redirect leads, the request accepts any
+2xx or 3xx status.
+
+The converter does not check the hosts along a redirect chain. If a redirect
+leads to a host you don't want to load, edit that request: add
+`allow_redirects=False` and expect the 3xx status.
+
+## 3. Set credentials
+
+The converter replaces the values of headers, query parameters and body
+fields whose names look like credentials: for example `Authorization`,
+`token`, `session`, `password`, `csrf` and `email`. Each value becomes a
+config key, and the top of the generated file lists them:
+
+```python
+# Values that looked like credentials were removed. Set them before
+# running:
+#   export MITE_CONF_email=...
+#   export MITE_CONF_x_api_token=...
+```
+
+Set them as environment variables, or supply them in any other way that mite
+config allows (see {doc}`config`). A journey that runs without a key it needs
+stops with `Missing config 'x_api_token': set MITE_CONF_x_api_token`.
+
+The application issues some tokens during the journey, for example at login.
+Set these as config too. The converter does not capture them.
+
+The journey starts with no cookies and keeps the ones the server sets while
+it runs. Recorded cookies are not replayed, so record from a fresh browser
+session: a journey that relies on a cookie from before the recording fails.
+
+## 4. Run
+
+From the directory that holds `journey.py`, run the journey once to check
+that it works:
+
+```console
+mite journey journey:journey_c0 --runs=1
+```
+
+A request that gets a different status code from the recording fails the
+journey with an `UnexpectedResponseCodeError`, which names the URL. A
+recorded `304 Not Modified` accepts either 200 or 304.
+
+To run it under load, edit the settings at the top of the file:
+
+```python
+SEPARATION_S = 1  # minimum seconds each request takes
+DURATION_S = 300
+TPS = 1  # journeys started per second, for each journey
+```
+
+Then run the scenario:
+
+```console
+mite scenario journey:scenario
+```
+
+- `SEPARATION_S` is the minimum time each request lasts, measured from the
+  start of the request, as in {doc}`pacing`. The recorded timing is not
+  used.
+- `TPS` is the number of journeys started per second, for each journey in
+  the file. Edit the `scenario()` function for a different rate per journey
+  or other load shapes; see {doc}`volume-model`.
+
+## What the generated file looks like
+
+The mite repository has an example recording, `test/har/sample.har`, and its
+converted output, `test/convert/sample_journey.py`. A request looks like
+this:
+
+```python
+    async with ensure_fixed_separation(SEPARATION_S):
+        async with ctx.transaction('Page 1 | POST api.shop.example/api/login'):
+            resp = await ctx.http.post(
+                'https://api.shop.example/api/login',
+                headers={
+                    'content-type': 'application/json',
+                },
+                data='{"email":"' + json.dumps(_config(ctx, 'email'))[1:-1] + '","password":"' + json.dumps(_config(ctx, 'password'))[1:-1] + '"}',
+            )
+            check_status_code(resp, 200)
+```
+
+The journey escapes each config value with `json.dumps`, so a value that
+contains a quote or a backslash still gives valid JSON.
+
+- A comment above the first request of each page names that page.
+- Transaction names leave out the query string, so repeated calls
+  aggregate in dashboards.
+- The journey sends each request body as recorded, with config values in
+  place of the removed values.
+
+## Responsibility and secrets
+
+The converter removes credentials by known field names only, such as
+`password`, `token` and `Authorization`. A secret in a field with an
+ordinary name, in a multipart body, in a URL path, or shorter than four
+characters stays in the output.
+
+The generated file is a starting point. Review it and edit it, even if an AI
+assistant helps you. Check it for credentials and personal data before you
+share it or commit it. You are responsible for what you record, what you
+keep, and who you share it with. The recording holds the secrets in the clear,
+so delete it when you finish.

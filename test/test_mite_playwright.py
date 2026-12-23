@@ -4,7 +4,7 @@ The runtime tests drive a real Chromium against a local HTTP server and
 carry the ``playwright`` marker, so the default suite can exclude them.
 To run them locally::
 
-    pip install -e . playwright pytest pytest-asyncio pytest-cov
+    pip install -e '.[playwright]' pytest pytest-asyncio pytest-cov
     playwright install chromium
     pytest -m playwright test/test_mite_playwright.py
 

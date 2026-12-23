@@ -220,6 +220,28 @@ and a core that no longer imports or names any plugin.
 | Prometheus scraping the compose service `prometheus_exporter:9301` | `exporter:9301` |
 | `build_metrics(metrics, "selenium_page_load", labels)` | `build_metrics(metrics, "selenium_page_load", SELENIUM_PAGE_LOAD_METRICS, labels)` (likewise for `mite_playwright`) |
 
+#### har-converter-upgrade
+
+##### Breaking changes
+
+- **`mite convert` replaces `mite har`.** It takes one or more HAR files
+  and writes one `mite_http` journey per HAR (`@mite_http`, `ctx.http`)
+  plus a `scenario()`, instead of `mite_browser` code. `--allow-host` is
+  required; without it the hosts in the recording are listed. Values
+  under credential-like names become `MITE_CONF_*` config lookups. The
+  output is a starting point to review and edit. See `docs/convert.md`.
+
+##### Added
+
+- **`playwright` extra** installs the Playwright Python package. It is not
+  part of `all`; run `playwright install chromium` afterwards.
+
+##### Fixed
+
+- **`mite_playwright`** no longer turns Playwright's synchronous methods
+  (`page.locator`, `get_by_role`, ...) into coroutines, so locator chains
+  and `expect_*` context managers from codegen scripts work.
+
 ## 3.2.0
 
 ### Added
