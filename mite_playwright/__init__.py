@@ -51,11 +51,12 @@ class PlaywrightWrapper:
     def _wrap_method(self, method):
         """Wrap a method with error handling and metrics.
 
-        Playwright mixes coroutine methods (page.goto, locator.click)
-        with plain ones that return a Locator or Page synchronously
-        (page.locator, get_by_role, .first). The wrapper must stay
-        synchronous for the latter, or ``page.locator(...).click()``
-        would try to await a Locator and chains would break.
+        Playwright has coroutine methods such as ``page.goto`` and
+        ``locator.click``. It also has plain methods that return a Locator or
+        Page synchronously, such as ``page.locator``, ``get_by_role`` and
+        ``.first``. The wrapper must stay synchronous for the plain methods.
+        Otherwise ``page.locator(...).click()`` would try to await a Locator
+        and method chains would fail.
         """
 
         def report_error(exc):
@@ -68,9 +69,9 @@ class PlaywrightWrapper:
         async def finish_async(awaitable):
             try:
                 result = await awaitable
-                # Only here: a response comes from an awaited call, and
-                # sync results are never responses, so each response is
-                # counted exactly once.
+                # Metrics are collected only here. A response comes from an
+                # awaited call and sync results are never responses, so each
+                # response is counted once.
                 if (
                     result
                     and hasattr(result, "request")
