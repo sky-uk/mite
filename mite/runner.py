@@ -92,7 +92,7 @@ class Runner:
         # This is a hack for the problems we get with the runner failing to
         # exit cleanly.  331 and 337 are both prime and a fortiori relatively
         # prime, which means it will take ~30 hours for them to ever
-        # simultaneously be done at the same time (modulo rescheduling jitter).
+        # be done at the same time (modulo rescheduling jitter).
         sleep1 = asyncio.create_task(_sleep_loop(331))
         sleep2 = asyncio.create_task(_sleep_loop(337))
         run = asyncio.create_task(self._run())
