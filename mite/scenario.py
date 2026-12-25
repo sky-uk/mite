@@ -152,7 +152,7 @@ class ScenarioManager:
                     scenario_volume_map[scenario_id] = 1
         logger.debug(
             "current=%r required=%r diff=%r limit=%r runners_share_limit=%r spawn_limit=%r runner_self_limit=%r"
-            "num_runners=%r spawn_rate=%r hit_rate=%r num_runner_current_work=%r len_work=%r",
+            " num_runners=%r spawn_rate=%r hit_rate=%r num_runner_current_work=%r len_work=%r",
             sum(current_work.values()),
             sum(required.values()),
             sum(diff.values()),
