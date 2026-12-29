@@ -30,7 +30,7 @@ the common cases; review and edit what it writes.
 | You have | You want | Route |
 |---|---|---|
 | A HAR file from browser developer tools | `mite_http` requests | `mite convert --allow-host=HOSTS FILE.har DEST` |
-| A Playwright script (`.py`) | `mite_http` requests | Record a HAR with it (see [Record with Playwright](#record-with-playwright)), then convert the HAR. |
+| A Playwright script (`.py`) | `mite_http` requests | Record a HAR with it (see [1b](#1b-record-a-har)), then convert the HAR. |
 | A Playwright codegen script (`.py`) | A real browser per journey (`mite_playwright`) | `mite convert codegen.py DEST` (see [Convert a codegen script](#convert-a-codegen-script)) |
 
 ## Install
@@ -42,19 +42,56 @@ Playwright, and running a journey converted from a codegen script, need
 
 ## 1. Record
 
+Each route starts from its own recording:
+
+| Step | You get | Route |
+|---|---|---|
+| 1a | A Playwright script of your clicks | `mite_playwright`, or to record a HAR from |
+| 1b | A HAR: the HTTP requests the browser sent | `mite_http` |
+
+A HAR file holds everything the browser sent, including tokens, passwords
+and email addresses. Keep it private and don't commit it. The same goes
+for a script with a typed-in password.
+
+### Which way to record
+
+There are three ways to get a HAR. All of them convert the same way.
+
+| Way | Steps | Pros | Cons |
+|---|---|---|---|
+| Chrome DevTools (1b) | Use the site, then save the HAR | No Playwright needed. Numbers the pages, so transactions get `Page N` prefixes | Manual each time. No script, so no `mite_playwright` route |
+| Script, then HAR (1a, then 1b) | Record a script, then run it with `record_har_path` | Repeatable: re-run the script to record again after the site changes. The HAR matches the script exactly. Several contexts give several HARs | Two steps. Needs a small edit to the script |
+| Codegen with `--save-har` (1a and 1b at once) | One codegen session | Quickest: one session gives the script and the HAR | No page grouping. The HAR records your session, not the script; see [the catches](#recording-both-at-once-with---save-har) |
+
+For a one-off test, DevTools or `--save-har` is enough. To re-record
+often, or to keep the script and the HAR in step, record the script and
+run it.
+
+### 1a. Record a Playwright script
+
+Record the journey with Playwright's code generator, using the async
+Python target. Click through the journey in the window that opens, then
+close it; codegen writes the script when you do:
+
+```console
+playwright codegen --target python-async -o codegen.py https://www.shop.example/
+```
+
+To convert the script, see [Convert a codegen script](#convert-a-codegen-script).
+
+### 1b. Record a HAR
+
+From a browser:
+
 1. Open Chrome DevTools (F12) and select the **Network** tab.
 2. Select **Preserve log**. Set the filter to **All**, not Fetch/XHR, so
    page loads are recorded too.
 3. Click through the journey you want to test.
 4. Right-click the request list and choose **Save all as HAR (sanitized)**.
 
-A HAR file holds everything the browser sent, including tokens and email
-addresses. Keep it private and don't commit it.
-
-### Record with Playwright
-
-Add `record_har_path` to each `new_context` call in your script and run it
-once. Playwright writes the HAR when the context closes:
+From a Playwright script, such as the one from 1a: add `record_har_path`
+to each `new_context` call and run the script once. Playwright writes the
+HAR when the context closes:
 
 ```python
 context = await browser.new_context(record_har_path="journey.har")
@@ -62,13 +99,67 @@ context = await browser.new_context(record_har_path="journey.har")
 await context.close()
 ```
 
+If the script fails before `close()`, the HAR is missing or empty; fix the
+error and run it again.
+
 Keep the `.har` extension, not `.zip`, and don't set
 `record_har_content="attach"`: the converter reads the request bodies from
 the HAR itself. A script with several contexts writes one HAR per context;
 pass them all to `mite convert` to get one journey each.
 
 Playwright groups all navigations in one tab under a single page, so the
-transactions of such a journey share one `Page 1` prefix.
+transactions of such a journey share one `Page 1` prefix. A HAR from
+DevTools starts a new page at each navigation.
+
+### Recording both at once with `--save-har`
+
+Codegen can also save a HAR of the session it records, so one command
+does 1a and 1b:
+
+```console
+playwright codegen --target python-async \
+  -o codegen.py --save-har=journey.har https://www.shop.example/
+```
+
+It converts and runs like any other HAR, with these catches:
+
+- **No page grouping.** `--save-har` records in Playwright's "minimal"
+  mode, which leaves out the HAR's page information. Transactions are
+  named `GET www.shop.example/login` instead of
+  `Page 1 | GET www.shop.example/login`. Request bodies, config values,
+  redirects and status checks are the same as in a full HAR.
+- **The HAR is of your clicks, not of the script.** Wrong clicks and extra
+  pages from the session are in the HAR, and editing the script later
+  doesn't change the HAR. Record again, or record the HAR from the edited
+  script as in 1b.
+- **Close the window normally.** The HAR is written when codegen ends.
+  After stopping codegen any other way, check the HAR isn't missing or
+  empty.
+- **One HAR per session.** For several users, each with their own HAR,
+  use a script with one context per user, each with its own
+  `record_har_path`.
+- `--save-har-glob=PATTERN` keeps only matching URLs. `--allow-host` does
+  the same at conversion time and lists what it leaves out, so you don't
+  need both.
+
+### Tips
+
+- **Start from a fresh session.** Recorded cookies are not replayed, so a
+  journey that relies on a cookie set before the recording fails. A new
+  DevTools incognito window, or a new Playwright context, starts clean.
+- **Record only the journey.** Every page you open while recording ends up
+  in the HAR. Have the start page open, start recording, do the journey,
+  stop.
+- **Check the HAR isn't empty** before converting: `ls -l journey.har`.
+  An empty or missing HAR usually means the script failed before
+  `context.close()`, or codegen was stopped without closing its window.
+- **Run the script on its own first.** If `python codegen.py` doesn't get
+  through the journey, recording a HAR from it won't either.
+- **Hide the browser when recording from a script.** `launch(headless=True)`
+  gives the same HAR without a window.
+
+For a guided walk-through against a demo site, see
+`examples/convert-tutorial/README.md` in the mite repository.
 
 ## 2. Convert
 
@@ -224,11 +315,10 @@ contains a quote or a backslash still gives valid JSON.
 
 ## Convert a codegen script
 
-Record the journey with Playwright's code generator, using the async
-Python target:
+Record the script as in [1a](#1a-record-a-playwright-script), then convert
+it:
 
 ```console
-playwright codegen --target python-async -o codegen.py https://www.shop.example/
 mite convert codegen.py journey.py
 ```
 
@@ -259,7 +349,7 @@ with `MITE_CONF_password` set.
 The converter takes `--target python-async` output only. It rejects sync
 scripts, pytest tests and scripts in other languages with a message that
 says why. `--to=http` is not a route for a script: record a HAR with it
-instead (see [Record with Playwright](#record-with-playwright)).
+instead (see [1b](#1b-record-a-har)).
 `--to=browser` is parked and returns an error.
 
 Run the journey with `mite journey journey:journey --runs=1`. Every runner

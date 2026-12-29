@@ -9,7 +9,7 @@ small demo shop that runs on your machine. You will:
    drives a real browser, and run it.
 4. Check the converter's error messages and run the automated tests.
 
-The demo shop and the Playwright script are in this folder. It takes about
+The demo shop and a recorded Playwright script are in this folder. It takes about
 20 minutes.
 
 ## What you need
@@ -82,7 +82,7 @@ includes the one for the demo shop.
 The first `mite` command may print a few `SyntaxWarning` lines from the
 `docopt` package. They are harmless; ignore them.
 
-## 1. Start the demo shop
+### Start the demo shop
 
 [`demo_site.py`](demo_site.py) has a home page, a sign-in form that
 redirects to the basket and sets a session cookie, and a basket page that
@@ -100,23 +100,112 @@ python demo_site.py
 Open <http://127.0.0.1:8000/> and sign in with any email and the password
 `s3cret-pass` to see the journey you are about to record.
 
-## 2. The journey as a Playwright script
+## 1. Record the journey
 
-[`codegen.py`](codegen.py) is exactly the shape that
-`playwright codegen --target python-async` writes: it opens the shop,
-signs in, checks the basket shows 2 items, and goes back to the home page.
-You can use it as is instead of recording by hand.
+Recording takes two steps, one file each:
 
-To record your own instead, run the line below, click through the shop in
-the window that opens, then close it. Codegen writes the script when you
-close the browser:
+| Step | You get | Used by |
+|---|---|---|
+| 1a | `codegen.py`, a Playwright script of your clicks | Part B, `mite_playwright` |
+| 1b | `shop.har`, the HTTP requests the browser sent | Part A, `mite_http` |
+
+1b runs the script from 1a, so do them in that order. The demo shop must
+be running for both.
+
+There are other ways to record, including one that gives both files from a
+single command. The mite docs compare them, with their pros and cons and
+some tips: see [Record](../../docs/convert.md#1-record) in
+`docs/convert.md`. This tutorial uses two steps because each one shows a
+different part of Playwright.
+
+### 1a. Record a Playwright script
+
+Playwright's **code generator** (codegen) opens a browser, watches what
+you do, and writes it down as a Python script. You copied a recording of
+the demo shop in step 0, [`codegen.py`](codegen.py), so you can skip
+recording and read that one. To make your own, run:
 
 ```console
 python -m playwright codegen --target python-async -o codegen.py http://127.0.0.1:8000/
 ```
 
-Check that the script runs: `python codegen.py` opens a browser, signs in
-and closes again.
+Sign in with any email and the password `s3cret-pass`, then close the
+browser window. Codegen writes `codegen.py` when you close it.
+`--target python-async` asks for the async Python form, the only one the
+converter reads.
+
+Open `codegen.py`. The part that matters is `run()`:
+
+```python
+async def run(playwright: Playwright) -> None:
+    browser = await playwright.chromium.launch(headless=False)
+    context = await browser.new_context()
+    page = await context.new_page()
+    await page.goto("http://127.0.0.1:8000/")
+    await page.get_by_role("link", name="Sign in").click()
+    ...
+    await expect(page.locator("#items")).to_have_text("2 items")
+    ...
+    await context.close()
+    await browser.close()
+```
+
+- `launch()` starts a browser. `headless=False` shows its window.
+- `new_context()` makes a **browser context**: a fresh, private browser
+  session with its own cookies, like an incognito window. Options for the
+  whole session, such as recording a HAR in 1b, go here.
+- `new_page()` opens a tab, and `goto()` loads a URL in it.
+- `get_by_role(...)`, `get_by_label(...)` and `locator(...)` find an
+  element the way a user would, by its role, label or text, and
+  `click()` or `fill()` acts on it.
+- `expect(...)` checks the page, here that the basket shows 2 items, so
+  the script fails if the page is wrong.
+- `close()` ends the session and the browser.
+
+The code after `run()` only starts Playwright and calls `run()`.
+
+Run the script to check it works: `python codegen.py` opens a browser,
+signs in, and closes again.
+
+### 1b. Record a HAR
+
+A **HAR** ("HTTP Archive") is a JSON file of the HTTP requests a browser
+sent and the responses it got. Part A converts it.
+
+Playwright records a HAR for a whole browser context when you give
+`new_context()` the option `record_har_path`. So you record one by running
+the script from 1a with that option added.
+
+Copy `codegen.py` to a new file, `record_har.py`, and change two lines in
+the copy:
+
+1. In `launch()`, change `headless=False` to `headless=True`. This only
+   hides the browser window; the recording is the same either way.
+2. In `new_context()`, add the HAR option:
+
+   ```python
+   context = await browser.new_context(record_har_path="shop.har")
+   ```
+
+Keep `codegen.py` as it is; Part B converts it.
+
+Run the copy:
+
+```console
+python record_har.py
+ls -l shop.har
+```
+
+**What you see:** the shop's terminal prints the six requests the browser
+sent, and `shop.har` appears (about 13 KB). Playwright writes the file when
+the script closes the context, at `await context.close()`, so it only
+exists once the script ends. If the script fails before that, for example
+because the shop isn't running, the HAR is missing or empty: fix the error
+and run it again.
+
+Open `shop.har` in an editor and find the `POST` to `/login`: its
+`postData` holds the email and password you typed, in the clear. That's
+why a HAR must never be shared or committed.
 
 ## Part A: HAR to `mite_http`
 
@@ -144,66 +233,18 @@ makes a `mite_http` journey cheap, so one machine can run hundreds of
 copies. The price is that nothing runs the page's JavaScript; the journey
 sends the API calls the JavaScript made during the recording, as recorded.
 
-The steps:
+The steps, starting from `shop.har` from 1b:
 
 | Step | You do | You get |
 |---|---|---|
-| A1 | Record the journey | `shop.har` |
-| A2 | Ask which hosts are in it | A list of hosts; nothing written |
-| A3 | Convert, keeping the shop's host | `shop_journey.py` |
-| A4 | Run it once with the password | A pass: 6 requests, 0 errors |
-| A5 | Run it with a wrong password | A fail, to see what one looks like |
-| A6 | Run it under load | About 50 requests in 10 seconds |
-| A7 | Convert two recordings together | Two journeys in one file |
+| A1 | Ask which hosts are in it | A list of hosts; nothing written |
+| A2 | Convert, keeping the shop's host | `shop_journey.py` |
+| A3 | Run it once with the password | A pass: 6 requests, 0 errors |
+| A4 | Run it with a wrong password | A fail, to see what one looks like |
+| A5 | Run it under load | About 50 requests in 10 seconds |
+| A6 | Convert two recordings together | Two journeys in one file |
 
-### A1. Record a HAR
-
-**Why:** the converter needs a recording of the journey you want to test.
-
-You can save a HAR from Chrome DevTools: open the Network tab, tick
-"Preserve log", use the site, then right-click the request list and choose
-"Save all as HAR (sanitized)". Here we let Playwright record it instead,
-because a script gives the same recording every time.
-
-Playwright records a HAR when you pass `record_har_path` to
-`browser.new_context()`. Make a copy of `codegen.py` called
-`record_har.py`, and change two lines in it:
-
-```python
-# before
-browser = await playwright.chromium.launch(headless=False)
-context = await browser.new_context()
-
-# after
-browser = await playwright.chromium.launch(headless=True)
-context = await browser.new_context(record_har_path="shop.har")
-```
-
-`headless=True` only hides the browser window. Or make both changes with
-one command:
-
-```console
-sed -e 's/browser.new_context()/browser.new_context(record_har_path="shop.har")/' \
-    -e 's/headless=False/headless=True/' codegen.py > record_har.py
-```
-
-Run it, with the demo shop still running:
-
-```console
-python record_har.py
-ls -l shop.har
-```
-
-**What you see:** the shop's terminal prints the six requests the browser
-sent, and `shop.har` appears (about 13 KB). Playwright writes the file
-when the script closes the context, so it only exists once the script
-ends.
-
-**Good to know:** keep the `.har` name. Playwright zips the recording if
-the name ends in `.zip`, and the converter can't read that. The HAR holds
-the password you typed in the clear, so don't share or commit it.
-
-### A2. List the hosts
+### A1. List the hosts
 
 **Why:** a real page talks to many hosts: the site itself, but also
 analytics, ads, fonts and chat widgets. You must not send load to hosts
@@ -227,7 +268,7 @@ example `--allow-host='*.myshop.com'`. "Static assets" are images, CSS,
 scripts and fonts; the converter leaves them out by default because they
 usually come from a CDN, not from the system you are testing.
 
-### A3. Convert
+### A2. Convert
 
 **Why:** this writes the journey.
 
@@ -253,7 +294,7 @@ A 302 is the server saying "go to this other page". The browser followed
 it automatically, so the HAR shows two requests. The journey sends
 `POST /login` and lets mite's HTTP client follow the redirect the same
 way, so `/basket` is still requested at replay. It just isn't a step of
-its own. That is why the run in A4 shows 6 requests for 5 steps.
+its own. That is why the run in A3 shows 6 requests for 5 steps.
 
 Now open `shop_journey.py`. From top to bottom:
 
@@ -313,11 +354,11 @@ page the browser was on. Playwright counts one page per browser tab, so
 the whole recording is one page. A HAR saved from Chrome DevTools starts a
 new page number at each navigation.
 
-### A4. Run it once
+### A3. Run it once
 
 **Why:** check the journey works before you put load on anything.
 `mite journey` runs one journey; `--runs=1` stops after one pass.
-`--add-to-config=KEY:VALUE` supplies the config values from A3:
+`--add-to-config=KEY:VALUE` supplies the config values from A2:
 
 ```console
 mite journey shop_journey:journey_c0 --runs=1 \
@@ -334,11 +375,11 @@ Total> #Reqs:6 #Errs:0
 ```
 
 6 requests (5 steps, one of which followed the redirect) and no errors.
-The shop's terminal shows the same six requests as in A1. `/basket` and
+The shop's terminal shows the same six requests as in 1b. `/basket` and
 `/api/basket` worked, so the journey kept the session cookie the shop set
 at sign-in, as the browser did.
 
-### A5. See it fail
+### A4. See it fail
 
 **Why:** so you recognise a failure when it happens. Use a wrong password;
 the shop answers `403 Forbidden` where the journey expects `200`:
@@ -364,17 +405,23 @@ config values fails the same way, at the first step that needs them.
 The mite output counts the error but doesn't say which step failed or
 why. Here the shop's terminal is the quickest way to see it.
 
-### A6. Run it under load
+### A5. Run it under load
 
 **Why:** this is the point of the exercise: many copies of the journey at
 once, for a set time.
 
-Make a copy of the journey with a 10-second test and 3 copies, and set
-the config as environment variables this time, named as the header says:
+The load settings are at the top of the generated file. Copy
+`shop_journey.py` to `shop_load.py`, and in the copy change:
+
+1. `DURATION_S = 300` to `DURATION_S = 10`, for a 10-second test instead
+   of 5 minutes;
+2. `JOURNEYS = 1` to `JOURNEYS = 3`, to run 3 copies of the journey at
+   once.
+
+This time, set the config as environment variables instead of
+`--add-to-config`. The names are the ones the file's header lists:
 
 ```console
-sed -e 's/^DURATION_S = 300/DURATION_S = 10/' -e 's/^JOURNEYS = 1/JOURNEYS = 3/' \
-    shop_journey.py > shop_load.py
 export MITE_CONF_email=jane@example.com MITE_CONF_password=s3cret-pass
 mite scenario shop_load:scenario
 ```
@@ -394,7 +441,7 @@ journey, each one starting again as soon as it finishes, until
 So the load is roughly `JOURNEYS × requests per pass ÷ seconds per pass`.
 For more load, raise `JOURNEYS` or lower `SEPARATION_S`.
 
-### A7. Several HARs at once
+### A6. Several HARs at once
 
 **Why:** a load test usually mixes several kinds of user, for example
 some browsing and some buying. Give the converter several HARs, one per
@@ -497,7 +544,15 @@ mite: --to=browser is not available yet; use --to=playwright, or record a HAR wi
 $ mite convert codegen.py browser_journey.py
 mite: browser_journey.py already exists; refusing to overwrite
 
-$ sed 's/async_api/sync_api/' codegen.py > sync.py && mite convert sync.py x.py
+```
+
+Codegen can also write scripts for Playwright's synchronous API, which the
+converter doesn't read. To see what happens, copy `codegen.py` to
+`sync.py` and, in the copy, change `playwright.async_api` on the import
+line to `playwright.sync_api`. Then:
+
+```console
+$ mite convert sync.py x.py
 mite: sync.py uses the sync Playwright API; record it again with playwright codegen --target python-async
 ```
 
