@@ -143,7 +143,7 @@ def test_is_static_uses_resource_type_then_mime_type(entry, static):
     assert is_static(entry) is static
 
 
-def test_headers_drop_cookie_content_length_and_pseudo_headers():
+def test_headers_drop_cookie_content_length_encoding_and_pseudo_headers():
     entry = _entry(
         "https://x.test/",
         request_headers=[
@@ -151,6 +151,8 @@ def test_headers_drop_cookie_content_length_and_pseudo_headers():
             ("Accept", "*/*"),
             ("Cookie", "session=abc"),
             ("content-length", "3"),
+            # browsers offer br, which httpperf can't decode
+            ("Accept-Encoding", "gzip, deflate, br, zstd"),
         ],
     )
 
@@ -278,7 +280,7 @@ def test_each_har_becomes_a_journey_with_a_fixed_separation(tmp_path):
         f"{module.__name__}:journey_c0",
         f"{module.__name__}:journey_c1",
     ]
-    assert all(volume(0, 1) == module.TPS for _, _, volume in scenario)
+    assert all(volume(0, 1) == module.JOURNEYS for _, _, volume in scenario)
 
 
 def test_har_with_nothing_kept_gets_no_journey(tmp_path):

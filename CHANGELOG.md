@@ -233,6 +233,10 @@ and a core that no longer imports or names any plugin.
 
 ##### Added
 
+- **`mite convert codegen.py journey.py`** converts a Playwright codegen
+  script (`--target python-async`) into a `mite_playwright` journey with one
+  transaction per `goto()`. The script is parsed, not run. See
+  `docs/convert.md`.
 - **`playwright` extra** installs the Playwright Python package. It is not
   part of `all`; run `playwright install chromium` afterwards.
 
@@ -240,7 +244,17 @@ and a core that no longer imports or names any plugin.
 
 - **`mite_playwright`** no longer turns Playwright's synchronous methods
   (`page.locator`, `get_by_role`, ...) into coroutines, so locator chains
-  and `expect_*` context managers from codegen scripts work.
+  and `expect_*` context managers from codegen scripts work. Import
+  `expect` from `mite_playwright` instead of `playwright.async_api`:
+  Playwright's own `expect` rejects the wrapped page and locators.
+- **`mite_playwright`** no longer sleeps a fixed 500 ms after every
+  `goto()` before reading paint metrics. It waits until the metrics are
+  available, up to 500 ms.
+- **`mite_playwright`** `js_onload_time` and `time_to_interactive` were
+  always NaN; they now measure from the start of the navigation.
+- **`check_status_code`** no longer crashes a run with `TypeError: can not
+  serialize 'Headers' object` when a `mite_http` response has an
+  unexpected status; it reports the error.
 
 ## 3.2.0
 

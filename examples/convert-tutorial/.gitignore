@@ -1,0 +1,10 @@
+# Files the tutorial creates. Recordings hold passwords in the clear.
+*.har
+*.zip
+record_har.py
+sync.py
+x.py
+*_journey.py
+shop_load.py
+two_journeys.py
+.venv/

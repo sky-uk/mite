@@ -7,6 +7,7 @@ import logging
 from functools import wraps
 
 from playwright.async_api import async_playwright
+from playwright.async_api import expect as _playwright_expect
 
 from .message_types import (
     PLAYWRIGHT_ERROR,
@@ -15,6 +16,10 @@ from .message_types import (
 )
 
 logger = logging.getLogger(__name__)
+
+# The longest a navigation waits for paint metrics. A page that never paints
+# content, such as a blank or redirecting one, costs this much.
+PAINT_METRICS_MAX_WAIT_MS = 500
 
 
 class PlaywrightWrapper:
@@ -110,6 +115,17 @@ class PlaywrightWrapper:
         return result
 
 
+def expect(actual, *args, **kwargs):
+    """Playwright's ``expect`` for objects from a ``mite_playwright`` journey.
+
+    Playwright's ``expect`` dispatches on the real Page, Locator or
+    APIResponse type, so it rejects the wrapper; this unwraps first.
+    """
+    if isinstance(actual, PlaywrightWrapper):
+        actual = actual._wrapped
+    return _playwright_expect(actual, *args, **kwargs)
+
+
 async def collect_metrics(response, context):
     """Collect all metrics in one function"""
     try:
@@ -167,12 +183,21 @@ async def collect_metrics(response, context):
         if hasattr(response, "frame") and hasattr(response.frame, "page"):
             page = response.frame.page
 
-            # Wait for paint events to be available
-            await page.wait_for_timeout(500)
-
+            # Paint entries and loadEventEnd can land just after goto()
+            # returns, so the script waits for them, up to a bound, instead
+            # of sleeping a fixed time on every navigation
             paint_data = await page.evaluate(
                 """
-                () => {
+                async (maxWaitMs) => {
+                    const deadline = performance.now() + maxWaitMs;
+                    const ready = () => {
+                        const nav = performance.getEntriesByType('navigation')[0];
+                        return performance.getEntriesByName('first-contentful-paint').length > 0
+                            && (!nav || nav.loadEventEnd > 0);
+                    };
+                    while (!ready() && performance.now() < deadline) {
+                        await new Promise(resolve => setTimeout(resolve, 10));
+                    }
                     const result = {};
                     const nav = performance.getEntriesByType('navigation')[0];
                     // Paint metrics
@@ -185,9 +210,9 @@ async def collect_metrics(response, context):
                     });
                     // Advanced metrics from navigation timing
                     if (nav) {
-                        result.js_onload_time = (nav.loadEventEnd - nav.navigationStart) / 1000;
+                        result.js_onload_time = (nav.loadEventEnd - nav.startTime) / 1000;
                         result.render_time = (nav.loadEventEnd - nav.responseEnd) / 1000;
-                        result.time_to_interactive = (nav.domInteractive - nav.navigationStart) / 1000;
+                        result.time_to_interactive = (nav.domInteractive - nav.startTime) / 1000;
                         // Page weight - sum of all resource transfer sizes
                         let totalSize = nav.transferSize || 0;
                         performance.getEntriesByType('resource').forEach(resource => {
@@ -197,7 +222,8 @@ async def collect_metrics(response, context):
                         }
                     return result;
                 }
-            """
+            """,
+                PAINT_METRICS_MAX_WAIT_MS,
             )
 
             if paint_data:

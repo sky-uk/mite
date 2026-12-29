@@ -16,6 +16,14 @@ def _response_url(resp):
     return url
 
 
+def _plain_headers(headers):
+    """Headers as a plain dict, so the error's fields can be sent as a mite
+    message; httpperf's Headers object can't be serialised."""
+    if headers is None or isinstance(headers, dict):
+        return headers
+    return dict(headers.items())
+
+
 class UnexpectedResponseCodeError(MiteError):
     """Raised when an HTTP response has an unexpected status code."""
 
@@ -28,7 +36,7 @@ class UnexpectedResponseCodeError(MiteError):
             message,
             body=getattr(resp, "text", None),
             status_code=resp.status_code,
-            headers=getattr(resp, "headers", None),
+            headers=_plain_headers(getattr(resp, "headers", None)),
             expected_status=expected_code,
             actual_status=resp.status_code,
             url=url,

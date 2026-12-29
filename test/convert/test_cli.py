@@ -78,18 +78,57 @@ def test_unknown_extension_is_a_usage_error(source, dest):
     )
 
 
-@pytest.mark.parametrize("args", [[], ["--to=http"], ["--allow-host=h.test"]])
-def test_py_source_says_it_is_not_available_yet(args, tmp_path, dest):
-    script = tmp_path / "codegen.py"
+CODEGEN_SAMPLE = REPO / "test" / "convert" / "codegen_sample.py"
+
+
+@pytest.mark.parametrize(
+    "args,expected",
+    [
+        (
+            ["--to=http"],
+            "a script converts to playwright only; to get http requests,"
+            " record a HAR with it (see docs/convert.md) and convert the HAR",
+        ),
+        (
+            ["--to=browser"],
+            "--to=browser is not available yet; use --to=playwright, or"
+            " record a HAR with the script and convert that to http",
+        ),
+        (["--allow-host=h.test"], "--allow-host and --include-static apply to a .har only"),
+    ],
+)
+def test_py_source_option_errors(args, expected, dest):
+    message = run(*args, str(CODEGEN_SAMPLE), str(dest))
+
+    assert message == f"mite: {expected}"
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("args", [[], ["--to=playwright"]])
+def test_py_source_converts_to_a_playwright_journey(args, dest, capsys):
+    message = run(*args, str(CODEGEN_SAMPLE), str(dest))
+
+    assert message is None
+    assert f"Wrote a journey with 2 steps to {dest}." in capsys.readouterr().out
+    assert "@mite_playwright" in dest.read_text()
+
+
+def test_py_source_is_given_alone(dest):
+    message = run(str(CODEGEN_SAMPLE), str(SAMPLE_HAR), str(dest))
+
+    assert message == "mite: give one .py script, on its own"
+
+
+def test_py_source_that_is_not_playwright_is_a_one_line_error(tmp_path, dest):
+    script = tmp_path / "notes.py"
     script.write_text("print('never run')\n")
 
-    message = run(*args, str(script), str(dest))
+    message = run(str(script), str(dest))
 
     assert message == (
-        "mite: converting a codegen .py script is not available yet; only a"
-        " .har source can be converted"
+        f"mite: {script} is not a Playwright script: it doesn't import"
+        " playwright.async_api"
     )
-    assert not dest.exists()
 
 
 def test_missing_har_is_a_one_line_error(tmp_path, dest):

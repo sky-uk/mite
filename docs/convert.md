@@ -23,20 +23,22 @@ the common cases; review and edit what it writes.
 ```text
 .har ──────────────────────────────────────► mite_http       (available)
 .py (Playwright) ─► run it to record a HAR ─► mite_http       (available)
-.py (Playwright codegen) ─────────────────► mite_playwright (not available yet)
+.py (Playwright codegen) ─────────────────► mite_playwright (available)
+.py (Playwright codegen) ─────────────────► mite_browser    (parked)
 ```
 
 | You have | You want | Route |
 |---|---|---|
 | A HAR file from browser developer tools | `mite_http` requests | `mite convert --allow-host=HOSTS FILE.har DEST` |
 | A Playwright script (`.py`) | `mite_http` requests | Record a HAR with it (see [Record with Playwright](#record-with-playwright)), then convert the HAR. |
-| A Playwright codegen script (`.py`) | `mite_playwright` | Not available yet. `mite convert` says so and writes nothing. |
+| A Playwright codegen script (`.py`) | A real browser per journey (`mite_playwright`) | `mite convert codegen.py DEST` (see [Convert a codegen script](#convert-a-codegen-script)) |
 
 ## Install
 
-`mite convert` comes with a plain `pip install mite`. Converting a HAR needs
-no extra. Running the generated journey needs `mite[http]`. Recording with
-Playwright needs `mite[playwright]` and `playwright install chromium`.
+`mite convert` comes with a plain `pip install mite` and needs no extra.
+Running a journey converted from a HAR needs `mite[http]`. Recording with
+Playwright, and running a journey converted from a codegen script, need
+`mite[playwright]` and `playwright install chromium`.
 
 ## 1. Record
 
@@ -167,7 +169,9 @@ To run it under load, edit the settings at the top of the file:
 ```python
 SEPARATION_S = 1  # minimum seconds each request takes
 DURATION_S = 300
-TPS = 1  # journeys started per second, for each journey
+# Copies of each journey running at once; each copy repeats its
+# requests until DURATION_S ends.
+JOURNEYS = 1
 ```
 
 Then run the scenario:
@@ -179,9 +183,12 @@ mite scenario journey:scenario
 - `SEPARATION_S` is the minimum time each request lasts, measured from the
   start of the request, as in {doc}`pacing`. The recorded timing is not
   used.
-- `TPS` is the number of journeys started per second, for each journey in
-  the file. Edit the `scenario()` function for a different rate per journey
-  or other load shapes; see {doc}`volume-model`.
+- `JOURNEYS` is how many copies of each journey run at once. Each copy
+  repeats its requests until `DURATION_S` ends, so the request rate is
+  about `JOURNEYS` divided by `SEPARATION_S`, or lower when the server is
+  slower than the separation. Edit the `scenario()` function for a
+  different number per journey or other load shapes; see
+  {doc}`volume-model`.
 
 ## What the generated file looks like
 
@@ -210,6 +217,54 @@ contains a quote or a backslash still gives valid JSON.
   aggregate in dashboards.
 - The journey sends each request body as recorded, with config values in
   place of the removed values.
+- The journey sends the recorded request headers except `Cookie`,
+  `Content-Length` and `Accept-Encoding`. The cookie jar supplies cookies,
+  the client computes the length, and the client offers only the
+  compressions it can decode: browsers also offer `br`, which it can't.
+
+## Convert a codegen script
+
+Record the journey with Playwright's code generator, using the async
+Python target:
+
+```console
+playwright codegen --target python-async -o codegen.py https://www.shop.example/
+mite convert codegen.py journey.py
+```
+
+The converter reads the script and rewrites it; it never runs it.
+
+- `run()` becomes a `@mite_playwright` journey named `journey`. The
+  decorator starts Playwright, so `main()`, `asyncio.run()` and
+  `async with async_playwright()` are dropped.
+- Each `goto()` starts a new transaction, named after the URL without its
+  query string, such as `Step 2 | www.shop.example/basket`. Each step lasts
+  at least `SEPARATION_S` seconds.
+- The browser always runs headless, and `page.pause()` is removed. The
+  header of the file says when either happened.
+- The `close()` calls move into a `finally`, so a failing journey doesn't
+  leave a browser running.
+- `expect` is imported from `mite_playwright`, which accepts the wrapped
+  page and locators (see {doc}`plugins/playwright`).
+
+The settings at the top are the same as for a HAR: `SEPARATION_S`,
+`DURATION_S` and `JOURNEYS`. Each copy of the journey runs its own browser,
+so start with few copies and watch the runner's memory and CPU.
+
+Values typed into fields, such as passwords in `fill()` calls, stay in the
+file as recorded. Replace them with config before you share the file, for
+example `await page.get_by_label("Password").fill(ctx.config.get("password"))`
+with `MITE_CONF_password` set.
+
+The converter takes `--target python-async` output only. It rejects sync
+scripts, pytest tests and scripts in other languages with a message that
+says why. `--to=http` is not a route for a script: record a HAR with it
+instead (see [Record with Playwright](#record-with-playwright)).
+`--to=browser` is parked and returns an error.
+
+Run the journey with `mite journey journey:journey --runs=1`. Every runner
+needs the browser: `pip install 'mite[playwright]'` and
+`playwright install chromium`.
 
 ## Responsibility and secrets
 

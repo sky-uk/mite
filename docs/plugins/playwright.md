@@ -52,6 +52,23 @@ async def simple_test(ctx, playwright):
     await browser.close()
 ```
 
+Use `expect` from `mite_playwright`, not from `playwright.async_api`. The
+page and locators in a journey are wrapped to collect metrics, and
+Playwright's own `expect` rejects the wrapped objects:
+
+```python
+from mite_playwright import expect, mite_playwright
+
+@mite_playwright
+async def sign_in(ctx, playwright):
+    browser = await playwright.chromium.launch()
+    page = await browser.new_page()
+    await page.goto("https://example.com/")
+    await page.get_by_role("link", name="Sign in").click()
+    await expect(page.get_by_role("heading")).to_have_text("Sign in")
+    await browser.close()
+```
+
 ### Mock Context for Testing
 
 ```python

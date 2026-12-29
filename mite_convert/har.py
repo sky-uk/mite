@@ -57,7 +57,9 @@ STATIC_MIME_PREFIXES = (
 # Content-Length is recomputed for the replayed body. Cookies are dropped
 # because ctx.http keeps a cookie jar per journey that fills from Set-Cookie,
 # so replaying the recorded values would fight the server's fresh ones.
-DROPPED_HEADERS = {"cookie", "content-length"}
+# Accept-Encoding is dropped because browsers offer encodings httpperf can't
+# decode, such as br; without it httpperf offers the ones it can.
+DROPPED_HEADERS = {"cookie", "content-length", "accept-encoding"}
 
 SENSITIVE_NAME_PARTS = (
     "token",
@@ -493,7 +495,7 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
     for n in range(len(journeys)):
         body += (
             f'        [f"{{__name__}}:journey_c{n}", None,'
-            " Constant(duration=DURATION_S, tps=TPS)],\n"
+            " Constant(duration=DURATION_S, tps=JOURNEYS)],\n"
         )
     body += "    ]\n"
 
@@ -520,7 +522,9 @@ def _render_file(journeys: Sequence[Journey], secrets: Secrets) -> str:
         "# Load settings: edit these to change the test.\n"
         "SEPARATION_S = 1  # minimum seconds each request takes\n"
         "DURATION_S = 300\n"
-        "TPS = 1  # journeys started per second, for each journey\n"
+        "# Copies of each journey running at once; each copy repeats its\n"
+        "# requests until DURATION_S ends.\n"
+        "JOURNEYS = 1\n"
         "\n\n"
     )
     if config_keys:

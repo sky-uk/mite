@@ -38,7 +38,9 @@ from mite_http.checks import check_status_code
 # Load settings: edit these to change the test.
 SEPARATION_S = 1  # minimum seconds each request takes
 DURATION_S = 300
-TPS = 1  # journeys started per second, for each journey
+# Copies of each journey running at once; each copy repeats its
+# requests until DURATION_S ends.
+JOURNEYS = 1
 
 
 def _config(ctx, key):
@@ -141,5 +143,5 @@ async def journey_c0(ctx):
 
 def scenario():
     return [
-        [f"{__name__}:journey_c0", None, Constant(duration=DURATION_S, tps=TPS)],
+        [f"{__name__}:journey_c0", None, Constant(duration=DURATION_S, tps=JOURNEYS)],
     ]

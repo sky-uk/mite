@@ -231,7 +231,7 @@ def test_mite_help_lists_convert_with_its_one_line_summary(capsys):
 
     real = [ep for ep in importlib.metadata.entry_points(group="mite_commands") if ep.name == "convert"]
     out = _help(*real, capsys=capsys)
-    assert "    convert     Convert browser HAR recordings into a runnable mite journey file" in out
+    assert "    convert     Convert a recording into a runnable mite journey file" in out
     assert "--allow-host" not in out
 
 

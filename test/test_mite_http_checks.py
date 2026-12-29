@@ -36,3 +36,23 @@ def test_url_read_from_wrapped_response():
     with pytest.raises(UnexpectedResponseCodeError) as excinfo:
         check_status_code(page, 200)
     assert excinfo.value.fields["url"] == "http://p"
+
+
+def test_mismatch_fields_can_be_sent_as_a_message():
+    # The runner packs every message with msgpack, which can't serialise
+    # httpperf's Headers object or a range
+    from httpperf import Headers
+
+    from mite.utils import pack_msg
+
+    resp = SimpleNamespace(
+        status_code=403,
+        text="no",
+        headers=Headers([("Content-Type", "text/html")]),
+        url="http://h/x",
+    )
+    with pytest.raises(UnexpectedResponseCodeError) as excinfo:
+        check_status_code(resp, range(200, 400))
+
+    assert excinfo.value.fields["headers"] == {"Content-Type": "text/html"}
+    pack_msg(excinfo.value.fields)

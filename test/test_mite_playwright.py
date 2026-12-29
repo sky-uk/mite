@@ -296,3 +296,44 @@ async def test_expect_navigation_context_manager_works(url, ctx):
 
     assert await _run_journey(ctx, body) == url + "x"
     assert "playwright_error" not in ctx.types()
+
+
+@pytest.mark.asyncio
+async def test_expect_accepts_wrapped_page_and_locator(url, ctx):
+    from mite_playwright import expect
+
+    async def body(page):
+        await page.goto(url)
+        await expect(page.get_by_role("button", name="Go")).to_be_visible()
+        await expect(page.locator("#b")).to_have_count(1)
+        await expect(page).to_have_url(url)
+
+    await _run_journey(ctx, body)
+
+    assert "playwright_error" not in ctx.types()
+
+
+@pytest.mark.asyncio
+async def test_goto_waits_for_paint_metrics_without_a_fixed_sleep(url, ctx):
+    import time
+
+    from mite_playwright.message_types import PLAYWRIGHT_PAINT_METRICS
+
+    async def body(page):
+        await page.goto(url)  # starts the browser process; not timed
+        start = time.monotonic()
+        await page.goto(url)
+        return time.monotonic() - start
+
+    elapsed = await _run_journey(ctx, body)
+
+    # A local page paints within milliseconds; the old code always slept
+    # 500 ms after each navigation
+    assert elapsed < 0.4
+    paint = [kw for t, kw in ctx.msgs if t == PLAYWRIGHT_PAINT_METRICS]
+    assert len(paint) == 2
+    for metrics in paint:
+        assert metrics["first_contentful_paint"] > 0
+        # NaN would fail both comparisons
+        assert metrics["js_onload_time"] >= 0
+        assert metrics["time_to_interactive"] >= 0
