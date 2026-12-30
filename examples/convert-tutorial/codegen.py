@@ -14,8 +14,6 @@ async def run(playwright: Playwright) -> None:
     await page.get_by_label("Password").fill("s3cret-pass")
     await page.get_by_role("button", name="Log in").click()
     await expect(page.locator("#items")).to_have_text("2 items")
-    await page.goto("http://127.0.0.1:8000/")
-    await expect(page).to_have_title(re.compile("Shop"))
 
     # ---------------------
     await context.close()

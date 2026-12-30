@@ -2,6 +2,7 @@
 *.har
 *.zip
 record_har.py
+shop_codegen.py
 sync.py
 x.py
 *_journey.py

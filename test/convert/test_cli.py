@@ -113,6 +113,18 @@ def test_py_source_converts_to_a_playwright_journey(args, dest, capsys):
     assert "@mite_playwright" in dest.read_text()
 
 
+def test_one_step_is_singular(tmp_path, dest, capsys):
+    script = tmp_path / "codegen.py"
+    script.write_text(
+        CODEGEN_SAMPLE.read_text().replace(
+            '    await page.goto("https://www.shop.example/basket?ref=nav")\n', ""
+        )
+    )
+
+    assert run(str(script), str(dest)) is None
+    assert f"Wrote a journey with 1 step to {dest}." in capsys.readouterr().out
+
+
 def test_py_source_is_given_alone(dest):
     message = run(str(CODEGEN_SAMPLE), str(SAMPLE_HAR), str(dest))
 

@@ -66,7 +66,8 @@ def _convert_script(opts, source, dest, target):
     except HarConversionError as error:
         raise CommandError(str(error)) from error
     print(
-        f"Wrote a journey with {conversion.steps} steps to {dest}.\n"
+        f"Wrote a journey with {conversion.steps}"
+        f" step{'s' if conversion.steps != 1 else ''} to {dest}.\n"
         "Check it for credentials before you share or commit it."
     )
 
