@@ -17,42 +17,30 @@ The demo shop and a recorded Playwright script are in this folder. It takes abou
 - macOS or Linux, Python 3.11+, [`uv`](https://docs.astral.sh/uv/)
 - A checkout of `mite`
 
-## 0. Set up a scratch folder
+## 0. Set up
 
-You work in a scratch folder outside the repository, so nothing you
-record ends up committed, with its own Python environment holding mite
-and Playwright. Run these lines one at a time, in one terminal, and stop
-at the first one that prints an error.
+You work in this folder, `examples/convert-tutorial/` in your mite
+checkout, with its own Python environment holding mite and Playwright.
+Everything the tutorial creates stays here, and this folder's
+`.gitignore` keeps it out of git: recordings, generated journeys, the
+environment. [Clean up](#clean-up) shows how to see and remove it all.
 
-First, from this folder in your mite checkout, remember where the
-checkout is. Every later command uses `$MITE`, so this saves typing the
-path:
+Run these lines one at a time, in one terminal, and stop at the first one
+that prints an error.
+
+Go to this folder, then create and activate the environment:
 
 ```console
 cd path/to/mite/examples/convert-tutorial   # wherever your checkout is
-export MITE=$(git rev-parse --show-toplevel)
-ls "$MITE/pyproject.toml"
-```
-
-The `ls` must print the path of `pyproject.toml`. `$MITE` is set only in
-this terminal; in a new terminal, run the `export` line again from this
-folder.
-
-Then make the scratch folder, copy the two files into it, and create and
-activate its environment:
-
-```console
-mkdir -p ~/convert-tutorial && cd ~/convert-tutorial
-cp "$MITE/examples/convert-tutorial/demo_site.py" "$MITE/examples/convert-tutorial/codegen.py" .
 uv venv -p 3.12 .venv
 source .venv/bin/activate
 ```
 
-Install mite and Playwright into it, then the browser that Playwright
-drives:
+Install mite from this checkout (`../..` is its top folder) with
+Playwright, then the browser that Playwright drives:
 
 ```console
-uv pip install -e "$MITE[http,playwright]"
+uv pip install -e "../..[http,playwright]"
 hash -r
 python -m playwright install chromium
 python -c "import playwright, mite_http; print('ready')"
@@ -72,12 +60,12 @@ If `ready` doesn't print:
 
 | Error | Cause | Fix |
 |---|---|---|
-| `uv pip install` says the path doesn't exist | `$MITE` is empty or wrong | Run the `export MITE=...` step again in this terminal |
+| `uv pip install` says the path doesn't exist | You aren't in `examples/convert-tutorial` | `cd` there and run the install lines again |
 | `No module named 'playwright'` or `'mite_http'` | The install didn't run, or ran into another environment | `source .venv/bin/activate`, then the install lines again |
 
-Every terminal you use for this tutorial needs the environment: run
-`cd ~/convert-tutorial && source .venv/bin/activate` in it first. That
-includes the one for the demo shop.
+Every terminal you use for this tutorial needs the environment: `cd` to
+this folder and run `source .venv/bin/activate` in it first. That includes
+the one for the demo shop.
 
 The first `mite` command may print a few `SyntaxWarning` lines from the
 `docopt` package. They are harmless; ignore them.
@@ -93,7 +81,8 @@ Run it in a second terminal and leave it running. It prints every request
 it gets, which is handy for seeing what a journey does:
 
 ```console
-cd ~/convert-tutorial && source .venv/bin/activate
+cd path/to/mite/examples/convert-tutorial
+source .venv/bin/activate
 python demo_site.py
 ```
 
@@ -121,9 +110,10 @@ different part of Playwright.
 ### 1a. Record a Playwright script
 
 Playwright's **code generator** (codegen) opens a browser, watches what
-you do, and writes it down as a Python script. You copied a recording of
-the demo shop in step 0, [`codegen.py`](codegen.py), so you can skip
-recording and read that one. To make your own, run:
+you do, and writes it down as a Python script. This folder has a recording
+of the demo shop, [`codegen.py`](codegen.py), so you can skip recording
+and read that one. To make your own, run the line below. It overwrites
+`codegen.py`; `git checkout -- codegen.py` brings the original back.
 
 ```console
 python -m playwright codegen --target python-async -o codegen.py http://127.0.0.1:8000/
@@ -558,22 +548,20 @@ mite: sync.py uses the sync Playwright API; record it again with playwright code
 
 ## Part D: run the automated tests
 
-From the mite checkout. If `$MITE` isn't set in this terminal, run the
-`export MITE=...` step from step 0 first:
+From the top of the mite checkout:
 
 ```console
-cd "$MITE"
+cd ../..
 hatch run test:test test/convert test/test_mite_http_checks.py
 ```
 
 These need no browser. The real-browser tests carry the `playwright`
 marker and are skipped there, because the test environment has no
-Playwright. Run them from the tutorial venv:
+Playwright. Run them with the tutorial's environment, which has it:
 
 ```console
-VIRTUAL_ENV=~/convert-tutorial/.venv uv pip install pytest pytest-asyncio pytest-httpserver
-~/convert-tutorial/.venv/bin/python -m pytest -o addopts="" \
-    test/convert/test_playwright.py test/test_mite_playwright.py
+uv pip install pytest pytest-asyncio pytest-httpserver
+python -m pytest -o addopts="" test/convert/test_playwright.py test/test_mite_playwright.py
 ```
 
 All of them should pass. The real-browser ones check that a converted
@@ -583,12 +571,26 @@ longer pause for half a second.
 
 ## Clean up
 
-Stop the demo shop with Ctrl-C, then delete the scratch folder. The HARs
-hold the password in the clear:
+Stop the demo shop with Ctrl-C. Then, from this folder, list what the
+tutorial created. These are the files `.gitignore` hides from
+`git status`:
 
 ```console
-rm -rf ~/convert-tutorial
+git status --short --ignored .
 ```
+
+The HARs hold the password in the clear, so delete them when you finish.
+To delete everything the tutorial created, including `.venv`, first see
+what would go with `-n`, then run it without:
+
+```console
+git clean -n -d -X .
+git clean -f -d -X .
+```
+
+`-X` removes only ignored files, so the tutorial's own files stay. If you
+re-recorded `codegen.py` in 1a, bring the original back with
+`git checkout -- codegen.py`.
 
 ## Known limits
 
